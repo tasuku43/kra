@@ -249,6 +249,10 @@ func (c *CLI) runWSOpenRuntime(args []string) int {
 		return c.writeWSOpenError(outputFormat, out.Code, workspaceHint, out.Message, exitError)
 	}
 	if out.Fallback != "" {
+		if len(preFailures) > 0 {
+			failures := append(preFailures, wsOpenFailure{WorkspaceID: targets[0].WorkspaceID, Code: "opener_unavailable", Message: out.Fallback})
+			return c.writeWSOpenResult(outputFormat, multi, nil, failures)
+		}
 		return c.writeWSOpenPathFallback(outputFormat, targets[0], out.Fallback)
 	}
 	return c.writeWSOpenResult(outputFormat, multi, out.Results, append(out.Failures, preFailures...))

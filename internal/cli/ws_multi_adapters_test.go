@@ -138,3 +138,15 @@ func TestBatchOpenPreflightRejectsStagedTargetBeforeProvider(t *testing.T) {
 		t.Fatalf("single open rejected its own metadata: %s", stderr.String())
 	}
 }
+
+func TestOpenPathFallbackPreservesBatchFailures(t *testing.T) {
+	root := prepareCurrentRootForTest(t)
+	seedWorkspaceMeta(t, root, "active", "ONE")
+	var out, stderr bytes.Buffer
+	c := New(&out, &stderr)
+	c.bindTools(false)
+	code := c.runWSOpenRuntime([]string{"--multi-select", "--workspace", "ONE", "--workspace", "MISSING", "--concurrency", "2", "--format", "json"})
+	if code != exitError || !strings.Contains(out.String(), `"failed":2`) || !strings.Contains(out.String(), "MISSING") {
+		t.Fatal(code, out.String(), stderr.String())
+	}
+}

@@ -161,3 +161,27 @@ func TestLogReadAndLegacyAppend(t *testing.T) {
 		t.Fatal("accepted message")
 	}
 }
+
+func TestLogRejectsLinkedWorkspace(t *testing.T) {
+	root := prepareCurrentRootForTest(t)
+	outside := t.TempDir()
+	p := filepath.Join(outside, "log.txt")
+	if err := os.WriteFile(p, []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "workspaces"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "workspaces", "LINK")); err != nil {
+		t.Fatal(err)
+	}
+	for _, arg := range []string{"--list", "append"} {
+		var out, stderr bytes.Buffer
+		if New(&out, &stderr).Run([]string{"ws", "log", "--id", "LINK", arg}) == exitOK || out.Len() > 0 {
+			t.Fatal(out.String(), stderr.String())
+		}
+	}
+	if b, err := os.ReadFile(p); err != nil || string(b) != "private" {
+		t.Fatal(string(b), err)
+	}
+}

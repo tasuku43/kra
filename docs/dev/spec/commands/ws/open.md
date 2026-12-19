@@ -123,3 +123,6 @@ work-state persistence and any required metadata commit.
 Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
 Verify the entire index and abort before committing if unrelated paths are staged.
 Preserve those changes. With the writer disabled skip snapshots and their prerequisites.
+
+A failed target resolution does not turn a batch into a valid single-path fallback.
+Report both unresolved targets and remaining targets without an opener as failures.

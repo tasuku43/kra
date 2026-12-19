@@ -3,11 +3,22 @@ package records
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
 
 func CheckLog(path string) error {
+	workspace := filepath.Dir(path)
+	for _, dir := range []string{filepath.Dir(workspace), workspace} {
+		info, err := os.Lstat(dir)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("expected workspace directory, refusing link: %s", dir)
+		}
+	}
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
 		return nil

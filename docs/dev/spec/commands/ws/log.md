@@ -41,3 +41,5 @@ Do not follow a log symlink. Agents should append concise decisions, verified me
 and reasons at meaningful milestones with relative evidence links where available.
 Respect user templates, keep sensitive material and transcripts out of logs, and avoid
 duplicate entries on retries. Mirroring requires the configured adapter.
+
+Reject symlinked scope or workspace directories before reading or appending a log.
