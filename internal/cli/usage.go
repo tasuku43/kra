@@ -671,7 +671,8 @@ func (c *CLI) printWSCloseUsage(w io.Writer) {
   kra ws close --dry-run --format json --id <id>
 
 Close (archive) a workspace:
-- inspect repo risk (live) and prompt if not clean
+- inspect repo risk including ignored files (!!) and prompt if not clean
+- --force in JSON mode can permanently discard local worktree files
 - remove git worktrees under workspaces/<id>/repos/
 - move workspaces/<id>/ to archive/<id>/ atomically
 - by default, lifecycle commits run automatically (pre-close + archive).

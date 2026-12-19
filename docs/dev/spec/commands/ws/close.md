@@ -199,3 +199,10 @@ In default commit mode, unrelated changes must not be included in lifecycle comm
 Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
 Verify the entire index and abort before committing if unrelated paths are staged.
 Preserve those changes. With the writer disabled skip snapshots and their prerequisites.
+
+## Local data safety
+
+Force untracked detection independently of status.showUntrackedFiles. Treat ignored paths
+(including ignored directories) as local data at risk, mark them with !! and require
+confirmation. Do not copy secrets into archive snapshots. Agent help recommends JSON
+dry-run first. Never bypass the guard without explicit authorization to discard local files.

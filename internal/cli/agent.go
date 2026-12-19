@@ -45,6 +45,7 @@ var defaultAgentPrompt = agentPromptSpec{
 		"kra root current --format json",
 	},
 	DestructiveCommands: []string{
+		"kra ws close removes worktrees. Never force without explicit discard approval.",
 		"kra ws purge",
 	},
 	JSONFirstCommands: []string{
@@ -87,10 +88,10 @@ var briefAgentPrompt = agentPromptSpec{
 		"Automation: prefer --id over --current/--select, --format json where supported.",
 	},
 	SafeCommands: []string{
-		"Safe JSON-first: kra doctor | ws list | root current | ws open/close/create/add-repo.",
+		"Safe JSON-first: kra doctor | ws list | root current.",
 	},
 	DestructiveCommands: []string{
-		"Destructive: kra ws purge (run --dry-run first).",
+		"Destructive: kra ws close and purge. Run --dry-run first. Never force without explicit discard approval.",
 	},
 	DrillDownCommands: []string{
 		"Drill down: kra help <command-path> --mode agent",

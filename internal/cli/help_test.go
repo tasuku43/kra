@@ -54,7 +54,7 @@ func TestCLI_Help_Agent_Text(t *testing.T) {
 	if !strings.Contains(text, "Command: kra ws close") {
 		t.Fatalf("stdout missing command header: %q", text)
 	}
-	if !strings.Contains(text, "recommended_invocation: kra ws close --id <id> --force --format json") {
+	if !strings.Contains(text, "recommended_invocation: kra ws close --id <id> --dry-run --format json") {
 		t.Fatalf("stdout missing recommended invocation: %q", text)
 	}
 	if !strings.Contains(text, "avoid_flags_in_automation:") {

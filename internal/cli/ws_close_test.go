@@ -868,3 +868,34 @@ func jsonChecksContainMessage(checks []jsonDryRunCheck, name string, wantSubstri
 	}
 	return false
 }
+
+func TestCloseProtectsLocalFilesRegardlessOfGitDisplay(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		env, _ := prepareActiveWorkspaceForCloseTest(t)
+		dirs, err := filepath.Glob(filepath.Join(env.Root, "workspaces/WS1/repos/*"))
+		if err != nil || len(dirs) != 1 {
+			t.Fatal(dirs, err)
+		}
+		repo := dirs[0]
+		runGit(t, repo, "config", "status.showUntrackedFiles", "no")
+		if ignored {
+			exclude := mustGitOutput(t, repo, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
+			if err := os.WriteFile(strings.TrimSpace(exclude), []byte("local.txt\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		path := filepath.Join(repo, "local.txt")
+		if err := os.WriteFile(path, []byte("private"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, extra := range [][]string{{"--dry-run"}, nil} {
+			var out, stderr bytes.Buffer
+			if New(&out, &stderr).Run(append([]string{"ws", "close", "--id", "WS1", "--format", "json"}, extra...)) == exitOK || !strings.Contains(out.String(), "force") {
+				t.Fatal(out.String(), stderr.String())
+			}
+			if _, err := os.Stat(path); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

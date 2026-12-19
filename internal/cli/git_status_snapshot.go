@@ -33,7 +33,7 @@ func inspectGitRepoSnapshot(ctx context.Context, dir string) gitRepoSnapshot {
 	if err != nil {
 		return gitRepoSnapshot{Status: workspacerisk.RepoStatus{Error: err}}
 	}
-	out, err := gitutil.Run(ctx, dir, "--git-dir", gitDir, "status", "--porcelain=v2", "--branch")
+	out, err := gitutil.Run(ctx, dir, "--git-dir", gitDir, "status", "--porcelain=v2", "--branch", "--untracked-files=normal", "--ignored=matching")
 	if err != nil {
 		return gitRepoSnapshot{Status: workspacerisk.RepoStatus{Error: err}}
 	}
@@ -145,7 +145,7 @@ func parsePorcelainV2StatusLine(line string) (short string, x byte, y byte, untr
 		}
 		return "?? " + path, '?', '?', true, true, nil
 	case strings.HasPrefix(line, "! "):
-		return "", ' ', ' ', false, false, nil
+		return "!! " + strings.TrimPrefix(line, "! "), '!', '!', true, true, nil
 	case strings.HasPrefix(line, "1 "), strings.HasPrefix(line, "2 "), strings.HasPrefix(line, "u "):
 		fields := strings.Fields(line)
 		if len(fields) < 3 {

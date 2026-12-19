@@ -658,6 +658,7 @@ Before stopping or handing off:
 ## Closing
 
 When you are done, run:
-  kra ws close <workspace-id>
+  kra ws close --id <workspace-id> --dry-run --format json
+  Review risks before closing. Never force without explicit discard approval.
 `
 }

@@ -194,18 +194,18 @@ var helpDocs = []helpDoc{
 			Automation: helpAutomationSpec{
 				NonInteractive:             true,
 				JSONSupported:              true,
-				Unsafe:                     false,
+				Unsafe:                     true,
 				Idempotent:                 false,
 				RequiredFlagsForAutomation: []string{"--id <id>", "--format json"},
 				AvoidFlagsInAutomation:     []string{"--select", "--multi-select"},
 				PromptsWhen: []string{
 					"--format human is used and risk confirmation is required without --force",
 				},
-				RecommendedInvocation: "kra ws close --id <id> --force --format json",
+				RecommendedInvocation: "kra ws close --id <id> --dry-run --format json",
 			},
 			Examples: []helpExample{
 				{Title: "Dry-run close preflight", Command: "kra ws close --dry-run --format json --id TASK-123"},
-				{Title: "Close with explicit confirmation bypass", Command: "kra ws close --id TASK-123 --force --format json"},
+				{Title: "Discard local changes only with explicit user permission", Command: "kra ws close --id TASK-123 --force --format json"},
 			},
 			Errors: []helpError{
 				{Code: "invalid_argument", When: "--format json is used without --id", Recovery: "pass --id <id>"},

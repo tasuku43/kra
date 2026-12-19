@@ -28,6 +28,8 @@ Backlog is managed by epic/prefix under `docs/dev/backlog/*.md`.
 
 ## Files
 
+- [ARCHIVE](ARCHIVE.md): daily work, evidence and retrospective discovery
+
 - [EVENT](EVENT.md): personal work archive, lifecycle events and selectable adapters
 - `docs/dev/backlog/FS-STATE.md`: FS-first migration
 - `docs/dev/backlog/MVP.md`: MVP foundation, lifecycle, hardening
@@ -47,6 +49,8 @@ Backlog is managed by epic/prefix under `docs/dev/backlog/*.md`.
 - `docs/dev/backlog/WS-STATE.md`: workspace logical work-state lifecycle
 
 ## File Status
+
+- [ ] `docs/dev/backlog/ARCHIVE.md` (`1/6` done)
 
 - [x] `docs/dev/backlog/EVENT.md` (`8/8` done)
 - [x] `docs/dev/backlog/FS-STATE.md` (`8/8` done)
