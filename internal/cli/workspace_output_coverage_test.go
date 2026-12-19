@@ -100,3 +100,43 @@ func mustWriteCoverageFile(t *testing.T, path string) {
 		t.Fatalf("write %s: %v", path, err)
 	}
 }
+
+func TestRecordCoverageAcrossReopen(t *testing.T) {
+	root := prepareCurrentRootForTest(t)
+	dir := filepath.Join(root, "workspaces", "CUSTOM")
+	mustWriteCoverageFile(t, filepath.Join(dir, "custom", "skeleton.txt"))
+	files, err := collectWorkspaceNonRepoFileHashes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := newWorkspaceMetaFileForCreate("CUSTOM", "", "", 1)
+	meta.TemplateFiles = files
+	if err := writeWorkspaceMetaFile(dir, meta); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"notes/a", "artifacts/b"} {
+		p := filepath.Join(dir, name)
+		mustWriteCoverageFile(t, p)
+		if err := os.Truncate(p, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want workspaceOutputCoverage) {
+		t.Helper()
+		got, err := deriveWorkspaceOutputCoverageForPath(dir)
+		if err != nil || got.Coverage != want {
+			t.Fatal(got, err)
+		}
+	}
+	check(workspaceOutputCoverageEmpty)
+	mustWriteCoverageFile(t, filepath.Join(dir, "log.txt"))
+	check(workspaceOutputCoverageRecorded)
+	if err := os.Truncate(filepath.Join(dir, "log.txt"), 0); err != nil {
+		t.Fatal(err)
+	}
+	mustWriteCoverageFile(t, filepath.Join(dir, "custom", "result.csv"))
+	if err := createOrRefreshWorkspaceBaseline(t.Context(), root, "CUSTOM", 2); err != nil {
+		t.Fatal(err)
+	}
+	check(workspaceOutputCoverageRecorded)
+}

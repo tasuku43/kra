@@ -30,7 +30,7 @@ Default scope is active workspaces.
 - summary cards:
   - `active`, `archived`
   - risk totals (`clean`, `warning`, `danger`, `unknown`)
-  - output coverage totals (`empty`, `notes-only`, `artifacts-only`, `documented`)
+  - output coverage totals (`empty`, `recorded`, `notes-only`, `artifacts-only`, `documented`)
 - workspace rows:
   - `id`, `title`, `risk`, `repos`, `coverage`
 - with `--workspace <id>`, show one detailed panel:

@@ -37,9 +37,10 @@ This flow must be recoverable when interrupted after irreversible filesystem pha
 
 2) Inspect output coverage
 
-- Derive output coverage from non-scaffolding files under `notes/` and `artifacts/`.
+- Use the nonempty file inventory in [work archive](../../concepts/work-archive.md).
 - Coverage states are:
   - `empty`
+  - `recorded` (other files, including logs and insights)
   - `notes-only`
   - `artifacts-only`
   - `documented`

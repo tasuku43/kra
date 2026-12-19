@@ -273,6 +273,7 @@ func buildWSDashboardResult(root string, opts wsDashboardOptions, debugf func(st
 		string(workspacerisk.WorkspaceRiskUnknown):  0,
 	}
 	coverageTotals := map[string]int{
+		string(workspaceOutputCoverageRecorded):      0,
 		string(workspaceOutputCoverageEmpty):         0,
 		string(workspaceOutputCoverageNotesOnly):     0,
 		string(workspaceOutputCoverageArtifactsOnly): 0,
@@ -442,6 +443,7 @@ func writeWSDashboardJSON(out io.Writer, result wsDashboardResult) int {
 				"state":           string(result.DetailCover.Coverage),
 				"notes_count":     result.DetailCover.NotesCount,
 				"artifacts_count": result.DetailCover.ArtifactsCount,
+				"other_count":     result.DetailCover.OtherCount,
 			}
 		}
 	}
@@ -457,7 +459,7 @@ func printWSDashboardHuman(out io.Writer, result wsDashboardResult, useColor boo
 	header := []string{
 		fmt.Sprintf("%s%s %s", uiIndent, styleMuted("•", useColor), result.Root),
 		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleAccent("context", useColor), result.Context),
-		fmt.Sprintf("%s%s %s: %d", uiIndent, styleMuted("•", useColor), styleMuted("generated_at", useColor), result.GeneratedAt),
+		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("generated_at", useColor), time.Unix(result.GeneratedAt, 0).Local().Format("2006-01-02 15:04 MST")),
 	}
 	printSection(out, styleBold("Dashboard:", useColor), header, sectionRenderOptions{
 		blankAfterHeading: true,
@@ -475,13 +477,14 @@ func printWSDashboardHuman(out io.Writer, result wsDashboardResult, useColor boo
 			result.Summary.RiskTotals[string(workspacerisk.WorkspaceRiskDirty)],
 			result.Summary.RiskTotals[string(workspacerisk.WorkspaceRiskUnknown)],
 		),
-		fmt.Sprintf("%s%s coverage: empty=%d notes-only=%d artifacts-only=%d documented=%d",
+		fmt.Sprintf("%s%s coverage: empty=%d notes-only=%d artifacts-only=%d documented=%d recorded=%d",
 			uiIndent,
 			styleMuted("•", useColor),
 			result.Summary.CoverageTotals[string(workspaceOutputCoverageEmpty)],
 			result.Summary.CoverageTotals[string(workspaceOutputCoverageNotesOnly)],
 			result.Summary.CoverageTotals[string(workspaceOutputCoverageArtifactsOnly)],
 			result.Summary.CoverageTotals[string(workspaceOutputCoverageDocumented)],
+			result.Summary.CoverageTotals[string(workspaceOutputCoverageRecorded)],
 		),
 	}
 	printSection(out, styleBold("Summary:", useColor), summary, sectionRenderOptions{
@@ -507,7 +510,11 @@ func printWSDashboardHuman(out io.Writer, result wsDashboardResult, useColor boo
 				styleMuted(row.Tasks.SummaryText(), useColor),
 			)
 			line += fmt.Sprintf("  %s:%s", styleMuted("coverage", useColor), renderDashboardCoverage(row.Coverage, useColor))
-			rows = append(rows, line)
+			if displayWidth(line) > listTerminalWidth() {
+				rows = append(rows, renderWSListSummaryRow(wsListRow{ID: row.ID, Title: row.Title}, listTerminalWidth(), useColor), fmt.Sprintf("    risk:%s  repos:%d  coverage:%s", renderDashboardWorkspaceRisk(row.Risk, useColor), row.RepoCount, renderDashboardCoverage(row.Coverage, useColor)), renderWSListTaskSummaryLine(row.Tasks, listTerminalWidth(), useColor))
+			} else {
+				rows = append(rows, line)
+			}
 		}
 	}
 	printSection(out, renderWorkspacesTitle(result.Scope, useColor), rows, sectionRenderOptions{
@@ -521,7 +528,7 @@ func printWSDashboardHuman(out io.Writer, result wsDashboardResult, useColor boo
 		lines = append(lines, fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("risk", useColor), renderDashboardWorkspaceRisk(result.Detail.Risk, useColor)))
 		if result.DetailCover != nil {
 			lines = append(lines, fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("coverage", useColor), renderDashboardCoverage(result.DetailCover.Coverage, useColor)))
-			lines = append(lines, fmt.Sprintf("%s%s %s: notes=%d artifacts=%d", uiIndent, styleMuted("•", useColor), styleMuted("coverage_counts", useColor), result.DetailCover.NotesCount, result.DetailCover.ArtifactsCount))
+			lines = append(lines, fmt.Sprintf("%s%s %s: notes=%d artifacts=%d other=%d", uiIndent, styleMuted("•", useColor), styleMuted("coverage_counts", useColor), result.DetailCover.NotesCount, result.DetailCover.ArtifactsCount, result.DetailCover.OtherCount))
 		}
 		for _, repo := range result.Detail.Repos {
 			lines = append(lines, fmt.Sprintf("%s%s %s (%s)", uiIndent+uiIndent, styleMuted("-", useColor), repo.alias, renderRepoRiskState(repo.state, useColor)))
@@ -607,7 +614,7 @@ func renderDashboardCoverage(coverage workspaceOutputCoverage, useColor bool) st
 	switch coverage {
 	case workspaceOutputCoverageDocumented:
 		return styleSuccess(string(coverage), useColor)
-	case workspaceOutputCoverageNotesOnly, workspaceOutputCoverageArtifactsOnly:
+	case workspaceOutputCoverageRecorded, workspaceOutputCoverageNotesOnly, workspaceOutputCoverageArtifactsOnly:
 		return styleWarn(string(coverage), useColor)
 	default:
 		return styleError(string(coverage), useColor)

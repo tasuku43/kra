@@ -1,7 +1,7 @@
 ---
 title: "Daily work and retrospective discovery"
 status: implemented
-pending: [ARCHIVE-005, ARCHIVE-006]
+pending: [ARCHIVE-006]
 ---
 
 # Work archive
@@ -41,3 +41,10 @@ that period. Without filters retain undated material. Return relative paths and 
 never inline file bodies. Skip hidden entries, control files, symlinks and top-level repos.
 Report unreadable workspaces as warnings in batch results. Use direct file tools for full-text
 search and layouts outside this convenience view.
+
+## File coverage
+
+Ignore zero-byte files and unchanged initial template files. Count visible regular files
+from the inventory. Keep notes/artifacts categories when present, use `recorded` for
+other records alone. Report other_count in detail. This indicates presence only.
+Legacy workspaces without template hashes can only exclude known default scaffolding.

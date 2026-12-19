@@ -332,7 +332,7 @@ func (m wsTaskTUIModel) View() string {
 				}
 			} else {
 				fullY++
-				m.writeVisibleLine(&b, fullY, styleMuted("No current task recorded.", m.useColor))
+				m.writeVisibleLine(&b, fullY, styleMuted(taskStateHint(workspace.Items, m.workspaceSummary(workspace.ID, workspace.Items), m.width), m.useColor))
 			}
 			fullY++
 			m.writeVisibleLine(&b, fullY, "")
@@ -358,8 +358,14 @@ func (m wsTaskTUIModel) View() string {
 	if strings.TrimSpace(m.message) != "" {
 		fmt.Fprintf(&b, "%s\n", styleMuted(m.message, m.useColor))
 	}
-	fmt.Fprintf(&b, "%s\n", styleMuted("source: "+m.model.Path, m.useColor))
-	if m.mode == wsTaskTUIModeWrite {
+	fmt.Fprintf(&b, "%s\n", styleMuted(truncateDisplay("source: "+m.model.Path, m.width), m.useColor))
+	if m.width > 0 && m.width < 100 {
+		hint := "q quit  i write  h toggle done"
+		if m.mode == wsTaskTUIModeWrite {
+			hint = "q quit  esc read  space toggle  d/t/g/b status"
+		}
+		fmt.Fprintln(&b, styleMuted(truncateDisplay(hint, m.width), m.useColor))
+	} else if m.mode == wsTaskTUIModeWrite {
 		fmt.Fprintf(&b, "%s\n", styleMuted("write: wheel scroll  click/space toggles done  d/t/g/b set status  h show/hide done  esc read  q quit", m.useColor))
 	} else {
 		fmt.Fprintf(&b, "%s\n", styleMuted("read: wheel scroll  click selects  h show/hide done  i write  q quit", m.useColor))
@@ -395,6 +401,18 @@ func (m wsTaskTUIModel) writeCurrentState(b *strings.Builder, fullY *int) {
 	}
 	(*fullY)++
 	m.writeVisibleLine(b, *fullY, "")
+}
+
+func taskStateHint(items []wstask.Item, s wsTaskTUISummary, width int) string {
+	for _, item := range items {
+		if item.Status == wstask.StatusBlocked {
+			return truncateDisplay("Blocked: "+item.Title, width)
+		}
+	}
+	if s.Total > 0 && s.Done == s.Total {
+		return "All tasks completed. Review records."
+	}
+	return "No current task recorded."
 }
 
 func workspaceStateDisplayLines(state string, width int) []string {

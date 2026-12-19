@@ -606,6 +606,9 @@ func printWSListHuman(out io.Writer, rows []wsListRow, warnings []string, scope 
 	body := make([]string, 0, len(rows)*2+1)
 	if len(rows) == 0 {
 		body = append(body, fmt.Sprintf("%s(none)", uiIndent))
+		if scope == "active" {
+			body = append(body, styleMuted("  Start with kra ws create <id> (repository optional)", useColor))
+		}
 		printSection(out, renderWorkspacesTitle(scope, useColor), body, sectionRenderOptions{
 			blankAfterHeading: true,
 			trailingBlank:     true,

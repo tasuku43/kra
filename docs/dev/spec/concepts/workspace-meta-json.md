@@ -131,3 +131,7 @@ This file is canonical and stored in:
   - fail validation.
 - Invalid `workspace.work_state`:
   - fail validation.
+
+Optional top-level `template_files` preserves the original template's relative path to
+digest map for file coverage across baseline refresh and reopen. Never update it on reopen.
+For older workspaces without this map the original template is unknown.

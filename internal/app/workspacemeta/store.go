@@ -12,11 +12,12 @@ import (
 const FileName = ".kra.meta.json"
 
 type File struct {
-	SchemaVersion int           `json:"schema_version"`
-	Workspace     Workspace     `json:"workspace"`
-	ReposRestore  []RepoRestore `json:"repos_restore"`
-	Baseline      *Baseline     `json:"baseline,omitempty"`
-	Protection    Protection    `json:"protection,omitempty"`
+	TemplateFiles map[string]string `json:"template_files,omitempty"`
+	SchemaVersion int               `json:"schema_version"`
+	Workspace     Workspace         `json:"workspace"`
+	ReposRestore  []RepoRestore     `json:"repos_restore"`
+	Baseline      *Baseline         `json:"baseline,omitempty"`
+	Protection    Protection        `json:"protection,omitempty"`
 }
 
 type Workspace struct {

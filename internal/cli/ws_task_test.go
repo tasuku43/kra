@@ -522,7 +522,7 @@ func TestWSTaskTUI_RendersProgressSummaryAndBlockedEmphasis(t *testing.T) {
 		"Doing 0",
 		"Blocked 1",
 		"Done 1",
-		"source: " + filepath.Join(wsPath, workspaceDocumentFilename),
+		truncateDisplay("source: "+filepath.Join(wsPath, workspaceDocumentFilename), m.width),
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("view missing %q: %q", want, got)

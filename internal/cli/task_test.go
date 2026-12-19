@@ -151,7 +151,7 @@ func TestRootTaskTUI_RendersLikeWorkspaceStatus(t *testing.T) {
 		"Next Task",
 		"Pay invoice",
 		"Progress  0/2",
-		"source: " + filepath.Join(env.Root, workspaceDocumentFilename),
+		truncateDisplay("source: "+filepath.Join(env.Root, workspaceDocumentFilename), m.width),
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("view missing %q: %q", want, got)

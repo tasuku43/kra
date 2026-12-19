@@ -1,15 +1,19 @@
 package cli
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/tasuku43/kra/internal/app/records"
 )
 
 type workspaceOutputCoverage string
 
 const (
+	workspaceOutputCoverageRecorded      workspaceOutputCoverage = "recorded"
 	workspaceOutputCoverageEmpty         workspaceOutputCoverage = "empty"
 	workspaceOutputCoverageNotesOnly     workspaceOutputCoverage = "notes-only"
 	workspaceOutputCoverageArtifactsOnly workspaceOutputCoverage = "artifacts-only"
@@ -20,6 +24,7 @@ type workspaceOutputCoverageSummary struct {
 	Coverage       workspaceOutputCoverage
 	NotesCount     int
 	ArtifactsCount int
+	OtherCount     int
 }
 
 func deriveWorkspaceOutputCoverage(root string, scope string, workspaceID string) (workspaceOutputCoverageSummary, error) {
@@ -31,55 +36,55 @@ func deriveWorkspaceOutputCoverage(root string, scope string, workspaceID string
 }
 
 func deriveWorkspaceOutputCoverageForPath(wsPath string) (workspaceOutputCoverageSummary, error) {
-	notesCount, err := countWorkspaceOutputCoverageFiles(wsPath, "notes")
+	var result workspaceOutputCoverageSummary
+	files, err := records.Files(wsPath)
 	if err != nil {
-		return workspaceOutputCoverageSummary{}, err
+		return result, err
 	}
-	artifactsCount, err := countWorkspaceOutputCoverageFiles(wsPath, "artifacts")
-	if err != nil {
-		return workspaceOutputCoverageSummary{}, err
+	meta, err := loadWorkspaceMetaFile(wsPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return result, err
 	}
-	return workspaceOutputCoverageSummary{
-		Coverage:       classifyWorkspaceOutputCoverage(notesCount, artifactsCount),
-		NotesCount:     notesCount,
-		ArtifactsCount: artifactsCount,
-	}, nil
-}
-
-func countWorkspaceOutputCoverageFiles(wsPath string, subdir string) (int, error) {
-	basePath := filepath.Join(wsPath, subdir)
-	if fi, err := os.Stat(basePath); err != nil {
-		if os.IsNotExist(err) {
-			return 0, nil
+	for _, file := range files {
+		if file.Bytes == 0 {
+			continue
 		}
-		return 0, err
-	} else if !fi.IsDir() {
-		return 0, nil
+		path := filepath.Join(wsPath, file.Path)
+		if hash, ok := meta.TemplateFiles[file.Path]; ok {
+			info, err := os.Lstat(path)
+			if err != nil {
+				return result, err
+			}
+			got, err := hashWorkspaceFile(path, fs.FileInfoToDirEntry(info))
+			if err != nil {
+				return result, err
+			}
+			if got == hash {
+				continue
+			}
+		} else if file.Path == workspaceDocumentFilename && meta.TemplateFiles == nil && file.Bytes == int64(len(defaultWorkspaceDocumentContent)) {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return result, err
+			}
+			if string(data) == defaultWorkspaceDocumentContent {
+				continue
+			}
+		}
+		switch {
+		case strings.HasPrefix(file.Path, "notes/"):
+			result.NotesCount++
+		case strings.HasPrefix(file.Path, "artifacts/"):
+			result.ArtifactsCount++
+		default:
+			result.OtherCount++
+		}
 	}
-
-	count := 0
-	err := filepath.WalkDir(basePath, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		rel, err := filepath.Rel(wsPath, path)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(filepath.Clean(rel))
-		if isWorkspaceOutputCoverageScaffolding(rel) {
-			return nil
-		}
-		count++
-		return nil
-	})
-	if err != nil {
-		return 0, err
+	result.Coverage = classifyWorkspaceOutputCoverage(result.NotesCount, result.ArtifactsCount)
+	if result.Coverage == workspaceOutputCoverageEmpty && result.OtherCount > 0 {
+		result.Coverage = workspaceOutputCoverageRecorded
 	}
-	return count, nil
+	return result, nil
 }
 
 func classifyWorkspaceOutputCoverage(notesCount int, artifactsCount int) workspaceOutputCoverage {
@@ -93,17 +98,4 @@ func classifyWorkspaceOutputCoverage(notesCount int, artifactsCount int) workspa
 	default:
 		return workspaceOutputCoverageEmpty
 	}
-}
-
-func isWorkspaceOutputCoverageScaffolding(rel string) bool {
-	rel = filepath.ToSlash(strings.TrimSpace(filepath.Clean(rel)))
-	if rel == "." || rel == "" {
-		return true
-	}
-	base := filepath.Base(rel)
-	switch base {
-	case "AGENTS.md", "CLAUDE.md", workspaceMetaFilename:
-		return true
-	}
-	return rel == ".claude/settings.local.json" || strings.HasSuffix(rel, "/.claude/settings.local.json")
 }

@@ -834,7 +834,7 @@ func buildWSCloseJSONChecks(items []workspaceRiskDetail, emptyRecordPolicy strin
 			}
 		default:
 			coverageStatus = "warn"
-			coverageMessage = "workspace has no substantive notes/ or artifacts/ record"
+			coverageMessage = "no work records found"
 		}
 	} else if len(items) > 0 {
 		coverageMessage = fmt.Sprintf("output coverage=%s", items[0].coverage.Coverage)
@@ -859,6 +859,7 @@ func renderWSCloseCoverageJSON(items []workspaceRiskDetail) map[string]any {
 		"state":           string(items[0].coverage.Coverage),
 		"notes_count":     items[0].coverage.NotesCount,
 		"artifacts_count": items[0].coverage.ArtifactsCount,
+		"other_count":     items[0].coverage.OtherCount,
 	}
 }
 
@@ -931,7 +932,7 @@ func appendCloseCoveragePlanBody(body *[]string, item workspaceRiskDetail, useCo
 		return
 	}
 	label := styleWarn(string(item.coverage.Coverage), useColor)
-	message := "no substantive notes/ or artifacts/ files"
+	message := "no work records found"
 	if item.emptyGate == config.WorkspaceCloseEmptyRecordPolicyRequireConfirmation {
 		message += " (confirmation required)"
 	}
@@ -1021,7 +1022,7 @@ func printCloseCoverageWarnings(w io.Writer, items []workspaceRiskDetail, useCol
 	}
 	body := make([]string, 0, len(items))
 	for _, item := range items {
-		body = append(body, fmt.Sprintf("%s%s workspace %s coverage: empty (no substantive notes/ or artifacts/ files)", uiIndent, styleWarn("•", useColor), item.id))
+		body = append(body, fmt.Sprintf("%s%s workspace %s coverage: empty (no work records found)", uiIndent, styleWarn("•", useColor), item.id))
 	}
 	printSection(w, styleBold(styleWarn("Warnings:", useColor), useColor), body, sectionRenderOptions{
 		blankAfterHeading: true,

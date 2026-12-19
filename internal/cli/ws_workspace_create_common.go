@@ -71,6 +71,11 @@ func (c *CLI) createWorkspaceAtRoot(root string, id string, title string, source
 
 	now := time.Now().Unix()
 	meta := newWorkspaceMetaFileForCreate(id, title, sourceURL, now)
+	meta.TemplateFiles, err = collectWorkspaceNonRepoFileHashes(wsPath)
+	if err != nil {
+		cleanup()
+		return "", fmt.Errorf("fingerprint workspace template: %w", err)
+	}
 	if err := writeWorkspaceMetaFile(wsPath, meta); err != nil {
 		cleanup()
 		return "", fmt.Errorf("write %s: %w", workspaceMetaFilename, err)

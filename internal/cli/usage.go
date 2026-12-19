@@ -26,7 +26,7 @@ func (c *CLI) printRootUsage(w io.Writer) {
 
 	fmt.Fprintf(
 		w,
-		"Usage:\n  kra [global-flags] <command> [args]\n  kra --version\n\nCommands:\n%s\n\nGlobal flags:\n  --debug            Enable debug logging to <KRA_ROOT>/.kra/logs/\n  --version          Print version and exit\n  --help, -h         Show this help\n\nRun:\n  kra <command> --help\n  kra help <command-path> --mode agent\n",
+		"Keep a lasting record of your work.\n\nUsage:\n  kra [global-flags] <command> [args]\n  kra --version\n\nCommands:\n%s\n\nGlobal flags:\n  --debug            Enable debug logging to <KRA_ROOT>/.kra/logs/\n  --version          Print version and exit\n  --help, -h         Show this help\n\nRun:\n  kra <command> --help\n  kra help <command-path> --mode agent\n",
 		strings.Join(commands, "\n"),
 	)
 }
@@ -267,8 +267,10 @@ Target selection:
 
 Common flow:
   kra ws create <id>
-  kra ws add-repo --id <id>
+  kra ws add-repo --id <id>  (optional)
+  kra ws log --id <id> -- "Decision, reason and evidence path"
   kra ws close --id <id>
+  kra ws show --all
 
 Run:
   kra ws <subcommand> --help
