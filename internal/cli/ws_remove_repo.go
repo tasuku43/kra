@@ -304,7 +304,7 @@ func (c *CLI) runWSRemoveRepo(args []string) int {
 		fmt.Fprintf(c.Err, "resolve metadata commit scope: %v\n", err)
 		return exitError
 	}
-	if _, err := commitKRAMetaChange(ctx, root, fmt.Sprintf("remove-repo: %s", workspaceID), []string{metaPathspec}); err != nil {
+	if err := c.recordBinding(ctx, root, workspaceID, metaPathspec, "remove-repo", selectedAliases(selected)); err != nil {
 		fmt.Fprintf(c.Err, "commit remove-repo metadata: %v\n", err)
 		return exitError
 	}
@@ -418,7 +418,7 @@ func (c *CLI) runWSRemoveRepoJSON(root string, workspaceID string, wd string, ca
 		})
 		return exitError
 	}
-	if _, err := commitKRAMetaChange(context.Background(), root, fmt.Sprintf("remove-repo: %s", workspaceID), []string{metaPathspec}); err != nil {
+	if err := c.recordBinding(context.Background(), root, workspaceID, metaPathspec, "remove-repo", selectedAliases(selected)); err != nil {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          false,
 			Action:      "remove-repo",

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/repolock"
 	"github.com/tasuku43/kra/internal/config"
 	"github.com/tasuku43/kra/internal/core/repospec"
@@ -568,13 +569,15 @@ func (c *CLI) closeWorkspace(ctx context.Context, root string, workspaceID strin
 		return closeCommitTrace{}, fmt.Errorf("list workspace files for archive commit: %w", err)
 	}
 	now := time.Now().Unix()
+	target := lifecycle.NewTarget(root, workspaceID, "workspaces/"+workspaceID, "archive/"+workspaceID)
 	journal := newWSCloseLifecycleJournal(workspaceID, doCommit, now)
+	journal.OperationID = target.OperationID
 	if err := saveWSCloseLifecycleJournal(root, journal); err != nil {
 		return closeCommitTrace{}, err
 	}
 	trace := closeCommitTrace{CommitEnabled: doCommit}
 	if doCommit {
-		preSHA, err := commitClosePreSnapshotFn(ctx, root, workspaceID)
+		preSHA, err := snapshot(ctx, target, lifecycle.Closing, snapshotInput{}, true)
 		if err != nil {
 			_ = removeWSCloseLifecycleJournal(root, workspaceID)
 			return closeCommitTrace{}, fmt.Errorf("commit close pre-snapshot: %w", err)
@@ -629,7 +632,7 @@ func (c *CLI) closeWorkspace(ctx context.Context, root string, workspaceID strin
 	}
 
 	if doCommit {
-		postSHA, err := commitArchiveChangeFn(ctx, root, workspaceID, expectedFiles)
+		postSHA, err := snapshot(ctx, target, lifecycle.CloseRecord, snapshotInput{expected: expectedFiles}, true)
 		if err != nil {
 			return closeCommitTrace{}, fmt.Errorf("commit archive change: %w", err)
 		}
@@ -642,7 +645,7 @@ func (c *CLI) closeWorkspace(ctx context.Context, root string, workspaceID strin
 	if err := saveWSCloseLifecycleJournal(root, journal); err != nil {
 		return closeCommitTrace{}, err
 	}
-	closeMappedCMUXWorkspacesBestEffort(ctx, root, workspaceID, c.debugf)
+	c.events.Publish(ctx, lifecycle.Closed, target)
 	if err := journal.advance(wsClosePhaseCompleted, time.Now().Unix()); err != nil {
 		return closeCommitTrace{}, err
 	}
@@ -1325,7 +1328,7 @@ func ensureNoStagedChanges(ctx context.Context, root string) error {
 }
 
 func gitDiffCachedNameOnlyPaths(ctx context.Context, root string, pathspecs ...string) ([]string, error) {
-	args := []string{"diff", "--cached", "--name-only", "-z"}
+	args := []string{"diff", "--cached", "--name-only", "-z", "--no-renames"}
 	if len(pathspecs) > 0 {
 		args = append(args, "--")
 		args = append(args, pathspecs...)
@@ -1390,149 +1393,6 @@ func listWorkspaceNonRepoFiles(wsPath string) ([]string, error) {
 		return nil, err
 	}
 	return files, nil
-}
-
-func resetArchiveStaging(ctx context.Context, root string, args ...string) {
-	if len(args) == 0 {
-		return
-	}
-	resetArgs := []string{"reset", "-q", "--"}
-	resetArgs = append(resetArgs, args...)
-	_, _ = gitutil.Run(ctx, root, resetArgs...)
-}
-
-func resetClosePreStaging(ctx context.Context, root, workspacesArg string) {
-	_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", workspacesArg)
-}
-
-func commitClosePreSnapshot(ctx context.Context, root string, workspaceID string) (string, error) {
-	workspacesPrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("workspaces", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	workspacesPrefix += string(filepath.Separator)
-
-	workspacesArg := filepath.ToSlash(filepath.Join("workspaces", workspaceID))
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", workspacesArg); err != nil {
-		return "", err
-	}
-
-	staged, err := gitDiffCachedNameOnlyPaths(ctx, root, workspacesArg)
-	if err != nil {
-		resetClosePreStaging(ctx, root, workspacesArg)
-		return "", err
-	}
-	for _, p := range staged {
-		if !strings.HasPrefix(p, workspacesPrefix) {
-			resetClosePreStaging(ctx, root, workspacesArg)
-			return "", fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-		}
-	}
-
-	if _, err := gitutil.Run(ctx, root, "commit", "--allow-empty", "--only", "-m", fmt.Sprintf("close-pre: %s", workspaceID), "--", workspacesArg); err != nil {
-		resetClosePreStaging(ctx, root, workspacesArg)
-		return "", err
-	}
-	resetClosePreStaging(ctx, root, workspacesArg)
-
-	sha, err := gitutil.Run(ctx, root, "rev-parse", "HEAD")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(sha), nil
-}
-
-func commitArchiveChange(ctx context.Context, root string, workspaceID string, expectedArchiveFiles []string) (string, error) {
-	archivePrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("archive", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	workspacesPrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("workspaces", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	archivePrefix += string(filepath.Separator)
-	workspacesPrefix += string(filepath.Separator)
-
-	archiveArg := filepath.ToSlash(filepath.Join("archive", workspaceID))
-	workspacesArg := filepath.ToSlash(filepath.Join("workspaces", workspaceID))
-	resetArgs := []string{archiveArg, workspacesArg}
-
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", archiveArg); err != nil {
-		return "", err
-	}
-	// Use `-A` (not `-u`) so deletions are staged reliably after the source
-	// directory was moved away by os.Rename.
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", workspacesArg); err != nil {
-		// In an uninitialized git history, `workspaces/<id>` may not be tracked at all yet.
-		// Still allow archiving so the archive can be committed.
-		if !strings.Contains(err.Error(), "did not match any files") && !strings.Contains(err.Error(), "did not match any file") {
-			resetArchiveStaging(ctx, root, resetArgs...)
-			return "", err
-		}
-	}
-	staged, err := gitDiffCachedNameOnlyPaths(ctx, root, archiveArg, workspacesArg)
-	if err != nil {
-		resetArchiveStaging(ctx, root, resetArgs...)
-		return "", err
-	}
-	workspacesStaged, err := gitDiffCachedNameOnlyPaths(ctx, root, workspacesArg)
-	if err != nil {
-		resetArchiveStaging(ctx, root, resetArgs...)
-		return "", err
-	}
-	hasWorkspacesStage := len(workspacesStaged) > 0
-
-	stagedSet := make(map[string]struct{}, len(staged))
-	for _, p := range staged {
-		stagedSet[p] = struct{}{}
-	}
-
-	for _, rel := range expectedArchiveFiles {
-		candidate, err := toGitTopLevelPath(ctx, root, filepath.Join("archive", workspaceID, filepath.FromSlash(rel)))
-		if err != nil {
-			resetArchiveStaging(ctx, root, archiveArg, workspacesArg)
-			return "", err
-		}
-		if _, ok := stagedSet[candidate]; ok {
-			continue
-		}
-		ignored, ignoreErr := isGitIgnoredRelativeToRoot(root, filepath.Join("archive", workspaceID, filepath.FromSlash(rel)))
-		if ignoreErr != nil {
-			resetArchiveStaging(ctx, root, resetArgs...)
-			return "", ignoreErr
-		}
-		if ignored {
-			continue
-		}
-		resetArchiveStaging(ctx, root, resetArgs...)
-		return "", fmt.Errorf("workspace contains files ignored by git; cannot archive commit: %s", rel)
-	}
-	for _, p := range staged {
-		if strings.HasPrefix(p, archivePrefix) || strings.HasPrefix(p, workspacesPrefix) {
-			continue
-		}
-		resetArchiveStaging(ctx, root, resetArgs...)
-		return "", fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-	}
-
-	commitArgs := []string{"commit", "--only", "-m", fmt.Sprintf("archive: %s", workspaceID), "--", archiveArg}
-	if hasWorkspacesStage {
-		commitArgs = append(commitArgs, workspacesArg)
-	}
-	if _, err := gitutil.Run(ctx, root, commitArgs...); err != nil {
-		resetArchiveStaging(ctx, root, resetArgs...)
-		return "", err
-	}
-	// commit --only does not clear index entries staged by earlier add commands.
-	// Unstage only the command scope so unrelated user staged changes stay intact.
-	resetArchiveStaging(ctx, root, resetArgs...)
-
-	sha, err := gitutil.Run(ctx, root, "rev-parse", "HEAD")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(sha), nil
 }
 
 func isGitIgnoredRelativeToRoot(root string, relPath string) (bool, error) {

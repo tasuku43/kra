@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/repolock"
 	"github.com/tasuku43/kra/internal/app/wsimport"
 	"github.com/tasuku43/kra/internal/config"
@@ -304,6 +305,7 @@ func (c *CLI) applyWSImportGitHubPlan(ctx context.Context, root string, cfg conf
 			plan.Summary.Failed++
 			continue
 		}
+		c.events.Publish(context.Background(), lifecycle.Created, lifecycle.NewTarget(root, in.ID, "", "workspaces/"+in.ID))
 		createdCount++
 	}
 	plan.Summary.ToCreate = createdCount

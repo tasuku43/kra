@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/repolock"
 	"github.com/tasuku43/kra/internal/core/repospec"
 	"github.com/tasuku43/kra/internal/core/repostore"
@@ -279,9 +280,10 @@ func (c *CLI) reopenWorkspace(ctx context.Context, root string, repoPoolPath str
 		return reopenCommitTrace{}, fmt.Errorf("stat workspace dir: %w", err)
 	}
 
+	target := lifecycle.NewTarget(root, workspaceID, "archive/"+workspaceID, "workspaces/"+workspaceID)
 	trace := reopenCommitTrace{CommitEnabled: doCommit}
 	if doCommit {
-		preSHA, err := commitReopenPreSnapshot(ctx, root, workspaceID)
+		preSHA, err := snapshot(ctx, target, lifecycle.Reopening, snapshotInput{}, true)
 		if err != nil {
 			return reopenCommitTrace{}, fmt.Errorf("commit reopen pre-snapshot: %w", err)
 		}
@@ -313,13 +315,14 @@ func (c *CLI) reopenWorkspace(ctx context.Context, root string, repoPoolPath str
 	}
 
 	if doCommit {
-		postSHA, err := commitReopenChange(ctx, root, workspaceID)
+		postSHA, err := snapshot(ctx, target, lifecycle.ReopenRecord, snapshotInput{}, true)
 		if err != nil {
 			return reopenCommitTrace{}, fmt.Errorf("commit reopen change: %w", err)
 		}
 		trace.PostCommitSHA = postSHA
 	}
 
+	c.events.Publish(ctx, lifecycle.Reopened, target)
 	return trace, nil
 }
 
@@ -469,102 +472,4 @@ func baseBranchFromBaseRef(baseRef string) string {
 		return ""
 	}
 	return b
-}
-
-func commitReopenChange(ctx context.Context, root string, workspaceID string) (string, error) {
-	workspacesPrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("workspaces", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	archivePrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("archive", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	workspacesPrefix += string(filepath.Separator)
-	archivePrefix += string(filepath.Separator)
-
-	workspacesArg := filepath.ToSlash(filepath.Join("workspaces", workspaceID))
-	archiveArg := filepath.ToSlash(filepath.Join("archive", workspaceID))
-	resetArgs := []string{workspacesArg, archiveArg}
-	resetStaging := func() {
-		cmd := append([]string{"reset", "-q", "--"}, resetArgs...)
-		_, _ = gitutil.Run(ctx, root, cmd...)
-	}
-
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", workspacesArg); err != nil {
-		return "", err
-	}
-	// Use `-A` (not `-u`) so deletions are staged reliably after the source
-	// directory was moved away by os.Rename.
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", archiveArg); err != nil {
-		if !strings.Contains(err.Error(), "did not match any files") && !strings.Contains(err.Error(), "did not match any file") {
-			resetStaging()
-			return "", err
-		}
-	}
-	out, err := gitutil.Run(ctx, root, "diff", "--cached", "--name-only", "--", workspacesArg, archiveArg)
-	if err != nil {
-		resetStaging()
-		return "", err
-	}
-
-	staged := strings.Fields(out)
-	for _, p := range staged {
-		p = filepath.Clean(filepath.FromSlash(p))
-		if strings.HasPrefix(p, workspacesPrefix) || strings.HasPrefix(p, archivePrefix) {
-			continue
-		}
-		resetStaging()
-		return "", fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-	}
-
-	commitArgs := []string{"commit", "--only", "-m", fmt.Sprintf("reopen: %s", workspaceID), "--", workspacesArg, archiveArg}
-	if _, err := gitutil.Run(ctx, root, commitArgs...); err != nil {
-		resetStaging()
-		return "", err
-	}
-	resetStaging()
-
-	sha, err := gitutil.Run(ctx, root, "rev-parse", "HEAD")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(sha), nil
-}
-
-func commitReopenPreSnapshot(ctx context.Context, root string, workspaceID string) (string, error) {
-	archivePrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("archive", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	archivePrefix += string(filepath.Separator)
-	archiveArg := filepath.ToSlash(filepath.Join("archive", workspaceID))
-
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", archiveArg); err != nil {
-		return "", err
-	}
-	out, err := gitutil.Run(ctx, root, "diff", "--cached", "--name-only", "--", archiveArg)
-	if err != nil {
-		_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-		return "", err
-	}
-	for _, p := range strings.Fields(out) {
-		p = filepath.Clean(filepath.FromSlash(p))
-		if strings.HasPrefix(p, archivePrefix) {
-			continue
-		}
-		_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-		return "", fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-	}
-	if _, err := gitutil.Run(ctx, root, "commit", "--allow-empty", "--only", "-m", fmt.Sprintf("reopen-pre: %s", workspaceID), "--", archiveArg); err != nil {
-		_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-		return "", err
-	}
-	_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-
-	sha, err := gitutil.Run(ctx, root, "rev-parse", "HEAD")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(sha), nil
 }

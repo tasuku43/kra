@@ -187,7 +187,7 @@ func (c *CLI) runDoctor(args []string) int {
 		if fixApply {
 			mode = "apply"
 		}
-		result := runDoctorFix(root, mode, report)
+		result := c.runDoctorFix(root, mode, report)
 		if outputFormat == "json" {
 			_ = writeCLIJSON(c.Out, cliJSONResponse{
 				OK:     result.Summary.Failed == 0,
@@ -296,7 +296,7 @@ func (c *CLI) runDoctor(args []string) int {
 	return exitOK
 }
 
-func runDoctorFix(root string, mode string, report doctorReport) doctorFixResult {
+func (c *CLI) runDoctorFix(root string, mode string, report doctorReport) doctorFixResult {
 	actions := planDoctorFixActions(report)
 	result := doctorFixResult{
 		Root:    root,
@@ -459,7 +459,7 @@ func runDoctorFix(root string, mode string, report doctorReport) doctorFixResult
 				result.Summary.Failed++
 				continue
 			}
-			if err := resumeWSCloseLifecycleJournal(context.Background(), root, journal, nil); err != nil {
+			if err := c.resumeWSCloseLifecycleJournal(context.Background(), root, journal); err != nil {
 				result.Actions[i].Status = "failed"
 				result.Actions[i].Reason = err.Error()
 				result.Summary.Failed++

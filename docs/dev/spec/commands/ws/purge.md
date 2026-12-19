@@ -83,3 +83,9 @@ In default commit mode, unrelated changes must not be included in lifecycle comm
 - Purge execution is archived-only in current policy.
 - On successful purge, workspace metadata is removed together with the workspace/archive directories.
 - Legacy baseline cleanup is not part of `ws purge`; use `doctor --fix` for old state files.
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

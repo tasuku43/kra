@@ -193,3 +193,9 @@ In default commit mode, unrelated changes must not be included in lifecycle comm
 - Legacy baseline cleanup is not part of `ws close`; use `doctor --fix` for old state files.
 - Read-only commands must not be relied on to finish or repair interrupted close state; recovery belongs to
   lifecycle journal handling and `doctor --fix`.
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

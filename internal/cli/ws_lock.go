@@ -124,6 +124,7 @@ func (c *CLI) runWSPurgeGuardSet(args []string, enabled bool) int {
 		fmt.Fprintf(c.Err, "load %s: %v\n", workspaceMetaFilename, err)
 		return exitError
 	}
+	changed := workspaceMetaPurgeGuardEnabled(meta) != enabled
 	now := time.Now().Unix()
 	setWorkspaceMetaPurgeGuard(&meta, enabled, now)
 	if err := writeWorkspaceMetaFile(wsPath, meta); err != nil {
@@ -135,7 +136,11 @@ func (c *CLI) runWSPurgeGuardSet(args []string, enabled bool) int {
 		fmt.Fprintf(c.Err, "resolve metadata commit scope: %v\n", err)
 		return exitError
 	}
-	if _, err := commitKRAMetaChange(context.Background(), root, fmt.Sprintf("%s: %s", wsGuardCommitAction(enabled), workspaceID), []string{metaPathspec}); err != nil {
+	var changes []string
+	if changed {
+		changes = []string{""}
+	}
+	if err := c.recordBinding(context.Background(), root, workspaceID, metaPathspec, wsGuardCommitAction(enabled), changes); err != nil {
 		fmt.Fprintf(c.Err, "commit workspace guard change: %v\n", err)
 		return exitError
 	}

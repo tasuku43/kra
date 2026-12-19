@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/cmuxmap"
 )
 
@@ -36,6 +37,7 @@ var wsClosePhaseOrder = map[string]int{
 }
 
 type wsCloseLifecycleJournal struct {
+	OperationID          string `json:"operation_id,omitempty"`
 	Version              int    `json:"version"`
 	Operation            string `json:"operation"`
 	WorkspaceID          string `json:"workspace_id"`
@@ -263,7 +265,12 @@ func canResetWSCloseLifecycleJournal(root string, journal wsCloseLifecycleJourna
 	return true, ""
 }
 
-func resumeWSCloseLifecycleJournal(ctx context.Context, root string, journal wsCloseLifecycleJournal, debugf func(string, ...any)) error {
+func (c *CLI) resumeWSCloseLifecycleJournal(ctx context.Context, root string, journal wsCloseLifecycleJournal) error {
+	target := lifecycle.NewTarget(root, journal.WorkspaceID, "workspaces/"+journal.WorkspaceID, "archive/"+journal.WorkspaceID)
+	target.OperationID = journal.OperationID
+	if target.OperationID == "" {
+		target.OperationID = fmt.Sprintf("legacy:%s:%s:%d", root, journal.WorkspaceID, journal.StartedAt)
+	}
 	if ok, reason := canResumeWSCloseLifecycleJournal(root, journal); !ok {
 		return fmt.Errorf("ws close journal requires manual recovery: %s", reason)
 	}
@@ -275,7 +282,13 @@ func resumeWSCloseLifecycleJournal(ctx context.Context, root string, journal wsC
 			if err != nil {
 				return fmt.Errorf("list archived workspace files for resume: %w", err)
 			}
-			postSHA, err := commitArchiveChangeFn(ctx, root, journal.WorkspaceID, expectedFiles)
+			if journal.ClosePreCommitSHA != "" {
+				head, err := runRootGit(ctx, root, "rev-parse", "HEAD")
+				if err != nil || strings.TrimSpace(head) != journal.ClosePreCommitSHA {
+					return fmt.Errorf("HEAD changed since close snapshot, manual recovery required")
+				}
+			}
+			postSHA, err := snapshot(ctx, target, lifecycle.CloseRecord, snapshotInput{expected: expectedFiles}, true)
 			if err != nil {
 				return fmt.Errorf("commit archive change during resume: %w", err)
 			}
@@ -289,7 +302,7 @@ func resumeWSCloseLifecycleJournal(ctx context.Context, root string, journal wsC
 		}
 	}
 
-	closeMappedCMUXWorkspacesBestEffort(ctx, root, journal.WorkspaceID, debugf)
+	c.events.Publish(ctx, lifecycle.Closed, target)
 	if err := journal.advance(wsClosePhaseCompleted, time.Now().Unix()); err != nil {
 		return err
 	}

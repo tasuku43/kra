@@ -629,7 +629,7 @@ func (c *CLI) runWSAddRepo(args []string) int {
 		fmt.Fprintf(c.Err, "resolve metadata commit scope: %v\n", err)
 		return exitError
 	}
-	if _, err := commitKRAMetaChange(ctx, root, fmt.Sprintf("add-repo: %s", workspaceID), []string{metaPathspec}); err != nil {
+	if err := c.recordBinding(ctx, root, workspaceID, metaPathspec, "add-repo", addedAliases(applied)); err != nil {
 		fmt.Fprintf(c.Err, "commit add-repo metadata: %v\n", err)
 		return exitError
 	}
@@ -944,7 +944,7 @@ func (c *CLI) runWSAddRepoJSON(workspaceID string, root string, repoPoolPath str
 		})
 		return exitError
 	}
-	if _, err := commitKRAMetaChange(ctx, root, fmt.Sprintf("add-repo: %s", workspaceID), []string{metaPathspec}); err != nil {
+	if err := c.recordBinding(ctx, root, workspaceID, metaPathspec, "add-repo", addedAliases(applied)); err != nil {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          false,
 			Action:      "add-repo",

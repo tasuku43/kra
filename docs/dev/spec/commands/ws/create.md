@@ -122,3 +122,9 @@ Create a workspace from a root-local template.
   - fail (no fallback to scaffold mode)
 - Template validation errors:
   - fail and print each violation with path + reason
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

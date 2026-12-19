@@ -43,7 +43,7 @@ internal until every affected path honors them.
   - Depends: EVENT-002
   - Serial: yes
 
-- [ ] EVENT-004: Git auto-commit checkpoints and lifecycle recovery
+- [x] EVENT-004: Git auto-commit checkpoints and lifecycle recovery
   - What: Extract workspace snapshots into a required writer when enabled. Wire create,
     import via create, attach/detach, lock/unlock, close, reopen and purge checkpoints
     and completion events. Retain worktree orchestration in Core. Route close cleanup

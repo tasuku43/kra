@@ -42,7 +42,7 @@ For each recorded workspace repo entry:
   - otherwise, create it from the default branch
 - If the branch is already checked out by another worktree, error (Git worktree constraint).
 
-4) Commit pre-reopen snapshot (default; skipped by `--no-commit`)
+Before step 1, after validation, commit the pre-reopen snapshot (default; skipped by `--no-commit`)
 
 - Commit message is fixed: `reopen-pre: <id>`
 - Stage allowlist: `archive/<id>/`
@@ -91,3 +91,9 @@ In default commit mode, unrelated changes must not be included in lifecycle comm
 
 `ws reopen` holds the root-local repo-pool operation lock while restoring the workspace,
 refreshing bare repositories, and recreating worktrees.
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

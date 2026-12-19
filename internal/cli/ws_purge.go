@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/repolock"
 	"github.com/tasuku43/kra/internal/core/workspacerisk"
 	"github.com/tasuku43/kra/internal/infra/gitutil"
@@ -445,9 +446,10 @@ func (c *CLI) purgeWorkspace(ctx context.Context, root string, workspaceID strin
 	if meta.status != "archived" {
 		return purgeCommitTrace{}, fmt.Errorf("workspace cannot be purged unless archived (run: kra ws close %s)", workspaceID)
 	}
+	target := lifecycle.NewTarget(root, workspaceID, "archive/"+workspaceID, "")
 	trace := purgeCommitTrace{CommitEnabled: doCommit}
 	if doCommit {
-		preSHA, err := commitPurgePreSnapshot(ctx, root, workspaceID)
+		preSHA, err := snapshot(ctx, target, lifecycle.Purging, snapshotInput{}, true)
 		if err != nil {
 			return purgeCommitTrace{}, fmt.Errorf("commit purge pre-snapshot: %w", err)
 		}
@@ -472,13 +474,14 @@ func (c *CLI) purgeWorkspace(ctx context.Context, root string, workspaceID strin
 	}
 
 	if doCommit {
-		postSHA, err := commitPurgeChange(ctx, root, workspaceID)
+		postSHA, err := snapshot(ctx, target, lifecycle.PurgeRecord, snapshotInput{}, true)
 		if err != nil {
 			return purgeCommitTrace{}, fmt.Errorf("commit purge change: %w", err)
 		}
 		trace.PostCommitSHA = postSHA
 	}
 
+	c.events.Publish(ctx, lifecycle.Purged, target)
 	return trace, nil
 }
 
@@ -536,110 +539,4 @@ func (c *CLI) printWSPurgeFlowResult(done []string, total int, useColor bool, tr
 		blankAfterHeading: false,
 		trailingBlank:     true,
 	})
-}
-
-func commitPurgeChange(ctx context.Context, root string, workspaceID string) (string, error) {
-	archivePrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("archive", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	workspacesPrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("workspaces", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	archivePrefix += string(filepath.Separator)
-	workspacesPrefix += string(filepath.Separator)
-
-	archiveArg := filepath.ToSlash(filepath.Join("archive", workspaceID))
-	workspacesArg := filepath.ToSlash(filepath.Join("workspaces", workspaceID))
-	resetArgs := []string{archiveArg, workspacesArg}
-	resetStaging := func() {
-		cmd := append([]string{"reset", "-q", "--"}, resetArgs...)
-		_, _ = gitutil.Run(ctx, root, cmd...)
-	}
-
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", archiveArg); err != nil {
-		if !strings.Contains(err.Error(), "did not match any files") && !strings.Contains(err.Error(), "did not match any file") {
-			return "", err
-		}
-	}
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", workspacesArg); err != nil {
-		if !strings.Contains(err.Error(), "did not match any files") && !strings.Contains(err.Error(), "did not match any file") {
-			resetStaging()
-			return "", err
-		}
-	}
-	out, err := gitutil.Run(ctx, root, "diff", "--cached", "--name-only", "--", archiveArg, workspacesArg)
-	if err != nil {
-		resetStaging()
-		return "", err
-	}
-	workspacesOut, err := gitutil.Run(ctx, root, "diff", "--cached", "--name-only", "--", workspacesArg)
-	if err != nil {
-		resetStaging()
-		return "", err
-	}
-	hasWorkspacesStage := strings.TrimSpace(workspacesOut) != ""
-	staged := strings.Fields(out)
-	for _, p := range staged {
-		p = filepath.Clean(filepath.FromSlash(p))
-		if strings.HasPrefix(p, archivePrefix) || strings.HasPrefix(p, workspacesPrefix) {
-			continue
-		}
-		resetStaging()
-		return "", fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-	}
-
-	commitArgs := []string{"commit", "--allow-empty", "--only", "-m", fmt.Sprintf("purge: %s", workspaceID), "--", archiveArg}
-	if hasWorkspacesStage {
-		commitArgs = append(commitArgs, workspacesArg)
-	}
-	if _, err := gitutil.Run(ctx, root, commitArgs...); err != nil {
-		resetStaging()
-		return "", err
-	}
-	resetStaging()
-
-	sha, err := gitutil.Run(ctx, root, "rev-parse", "HEAD")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(sha), nil
-}
-
-func commitPurgePreSnapshot(ctx context.Context, root string, workspaceID string) (string, error) {
-	archivePrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("archive", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	archivePrefix += string(filepath.Separator)
-	archiveArg := filepath.ToSlash(filepath.Join("archive", workspaceID))
-
-	if _, err := gitutil.Run(ctx, root, "add", "-A", "--", archiveArg); err != nil {
-		return "", err
-	}
-	out, err := gitutil.Run(ctx, root, "diff", "--cached", "--name-only", "--", archiveArg)
-	if err != nil {
-		_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-		return "", err
-	}
-	for _, p := range strings.Fields(out) {
-		p = filepath.Clean(filepath.FromSlash(p))
-		if strings.HasPrefix(p, archivePrefix) {
-			continue
-		}
-		_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-		return "", fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-	}
-	if _, err := gitutil.Run(ctx, root, "commit", "--allow-empty", "--only", "-m", fmt.Sprintf("purge-pre: %s", workspaceID), "--", archiveArg); err != nil {
-		_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-		return "", err
-	}
-	_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", archiveArg)
-
-	sha, err := gitutil.Run(ctx, root, "rev-parse", "HEAD")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(sha), nil
 }

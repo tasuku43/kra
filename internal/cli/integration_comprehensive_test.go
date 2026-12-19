@@ -99,7 +99,7 @@ func TestCLI_WS_List_ArchivedWorkspace_DoesNotMarkRepoMissing(t *testing.T) {
 	}
 }
 
-func TestCLI_WS_Close_WithStagedChanges_CommitsOnlyWorkspaceScope(t *testing.T) {
+func TestCLI_WS_Close_RejectsUnrelatedStaging(t *testing.T) {
 	testutil.RequireCommand(t, "git")
 
 	env := testutil.NewEnv(t)
@@ -121,25 +121,20 @@ func TestCLI_WS_Close_WithStagedChanges_CommitsOnlyWorkspaceScope(t *testing.T) 
 		var err bytes.Buffer
 		c := New(&out, &err)
 		code := c.Run([]string{"ws", "close", "--id", "WS1"})
-		if code != exitOK {
-			t.Fatalf("ws close exit code = %d, want %d (stderr=%q)", code, exitOK, err.String())
+		if code == exitOK || !strings.Contains(err.String(), "outside allowlist") {
+			t.Fatalf("expected scope rejection, code=%d err=%s", code, err.String())
 		}
 	}
-
-	if _, err := os.Stat(filepath.Join(env.Root, "workspaces", "WS1")); err == nil {
-		t.Fatalf("workspaces/WS1 should not exist")
+	if _, err := os.Stat(filepath.Join(env.Root, "workspaces", "WS1")); err != nil {
+		t.Fatalf("source must survive: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(env.Root, "archive", "WS1")); err != nil {
-		t.Fatalf("archive/WS1 should exist: %v", err)
-	}
-
 	staged := strings.TrimSpace(mustGitOutput(t, env.Root, "diff", "--cached", "--name-only"))
 	if !strings.Contains(staged, "README.tmp") {
 		t.Fatalf("pre-existing staged file should remain staged: %q", staged)
 	}
 }
 
-func TestCLI_WS_Reopen_WithStagedChanges_PreservesUnrelatedIndexAndReopens(t *testing.T) {
+func TestCLI_WS_Reopen_RejectsUnrelatedStaging(t *testing.T) {
 	testutil.RequireCommand(t, "git")
 
 	env := testutil.NewEnv(t)
@@ -161,16 +156,12 @@ func TestCLI_WS_Reopen_WithStagedChanges_PreservesUnrelatedIndexAndReopens(t *te
 		var err bytes.Buffer
 		c := New(&out, &err)
 		code := c.Run([]string{"ws", "reopen", "--commit", "--id", "WS1"})
-		if code != exitOK {
-			t.Fatalf("ws reopen exit code = %d, want %d (stderr=%q)", code, exitOK, err.String())
+		if code == exitOK || !strings.Contains(err.String(), "outside allowlist") {
+			t.Fatalf("expected scope rejection, code=%d err=%s", code, err.String())
 		}
 	}
-
-	if _, err := os.Stat(filepath.Join(env.Root, "archive", "WS1")); err == nil {
-		t.Fatalf("archive/WS1 should not exist")
-	}
-	if _, err := os.Stat(filepath.Join(env.Root, "workspaces", "WS1")); err != nil {
-		t.Fatalf("workspaces/WS1 should exist: %v", err)
+	if _, err := os.Stat(filepath.Join(env.Root, "archive", "WS1")); err != nil {
+		t.Fatalf("source must survive: %v", err)
 	}
 	staged := strings.TrimSpace(mustGitOutput(t, env.Root, "diff", "--cached", "--name-only"))
 	if !strings.Contains(staged, "README.tmp") {
@@ -178,12 +169,21 @@ func TestCLI_WS_Reopen_WithStagedChanges_PreservesUnrelatedIndexAndReopens(t *te
 	}
 }
 
-func TestCLI_WS_Purge_WithStagedChanges_PreservesUnrelatedIndexAndPurges(t *testing.T) {
+func TestCLI_WS_Purge_RejectsUnrelatedStaging(t *testing.T) {
 	testutil.RequireCommand(t, "git")
 
 	env := testutil.NewEnv(t)
 	initAndConfigureRootRepo(t, env.Root)
 	seedWorkspaceMeta(t, env.Root, "archived", "WS1")
+
+	{
+		var out bytes.Buffer
+		var err bytes.Buffer
+		c := New(&out, &err)
+		if code := c.Run([]string{"ws", "unlock", "--id", "WS1"}); code != exitOK {
+			t.Fatalf("ws unlock exit code = %d, want %d (stderr=%q)", code, exitOK, err.String())
+		}
+	}
 
 	p := filepath.Join(env.Root, "README.tmp")
 	if err := os.WriteFile(p, []byte("staged\n"), 0o644); err != nil {
@@ -199,26 +199,13 @@ func TestCLI_WS_Purge_WithStagedChanges_PreservesUnrelatedIndexAndPurges(t *test
 		var out bytes.Buffer
 		var err bytes.Buffer
 		c := New(&out, &err)
-		if code := c.Run([]string{"ws", "unlock", "--id", "WS1"}); code != exitOK {
-			t.Fatalf("ws unlock exit code = %d, want %d (stderr=%q)", code, exitOK, err.String())
-		}
-	}
-
-	{
-		var out bytes.Buffer
-		var err bytes.Buffer
-		c := New(&out, &err)
 		code := c.Run([]string{"ws", "purge", "--no-prompt", "--force", "--commit", "--id", "WS1"})
-		if code != exitOK {
-			t.Fatalf("ws purge exit code = %d, want %d (stderr=%q)", code, exitOK, err.String())
+		if code == exitOK || !strings.Contains(err.String(), "outside allowlist") {
+			t.Fatalf("expected scope rejection, code=%d err=%s", code, err.String())
 		}
 	}
-
-	if _, err := os.Stat(filepath.Join(env.Root, "workspaces", "WS1")); err == nil {
-		t.Fatalf("workspaces/WS1 should be removed")
-	}
-	if _, err := os.Stat(filepath.Join(env.Root, "archive", "WS1")); err == nil {
-		t.Fatalf("archive/WS1 should be removed")
+	if _, err := os.Stat(filepath.Join(env.Root, "archive", "WS1")); err != nil {
+		t.Fatalf("source must survive: %v", err)
 	}
 	staged := strings.TrimSpace(mustGitOutput(t, env.Root, "diff", "--cached", "--name-only"))
 	if !strings.Contains(staged, "README.tmp") {

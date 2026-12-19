@@ -103,3 +103,9 @@ This command is the operational counterpart of `kra ws add-repo`.
 - Action is valid only for active workspaces.
 - `kra ws remove-repo --select` is supported and skips action menu.
 - Action menu (`kra ws` in active workspace context) should include `remove-repo` near `add-repo`.
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

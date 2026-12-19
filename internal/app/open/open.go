@@ -91,7 +91,13 @@ func (s Service) Run(ctx context.Context, r Request) Result {
 		return Result{Code: "workspace_state_update_failed", Message: fmt.Sprintf("advance workspace work_state: %v", err)}
 	}
 	if s.Record != nil {
-		if _, err := s.Record(ctx, r.Root, out.Results); err != nil {
+		var record lifecycle.Hook[[]Item, string]
+		if err := record.Register(lifecycle.OpenRecord, func(ctx context.Context, e lifecycle.Envelope, items []Item) (string, error) {
+			return s.Record(ctx, e.Root, items)
+		}); err != nil {
+			return Result{Code: "internal_error", Message: err.Error()}
+		}
+		if _, err := record.Call(ctx, targets[out.Results[0].WorkspaceID], out.Results); err != nil {
 			return Result{Code: "workspace_state_commit_failed", Message: fmt.Sprintf("commit workspace open state: %v", err)}
 		}
 	}

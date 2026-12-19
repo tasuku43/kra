@@ -299,7 +299,7 @@ func commitWSOpenMetadata(ctx context.Context, root string, results []wsOpenResu
 	} else if len(ids) > 1 {
 		message = fmt.Sprintf("open: %d workspaces", len(ids))
 	}
-	return commitKRAMetaChange(ctx, root, message, allowlist)
+	return commitSnapshot(ctx, root, message, allowlist, false, nil)
 }
 
 type wsOpenResult = appopen.Item

@@ -7,15 +7,14 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/mattn/go-isatty"
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/wscreate"
 	"github.com/tasuku43/kra/internal/config"
 	"github.com/tasuku43/kra/internal/infra/appports"
-	"github.com/tasuku43/kra/internal/infra/gitutil"
 	"github.com/tasuku43/kra/internal/infra/paths"
 )
 
@@ -221,11 +220,13 @@ func (c *CLI) runWSCreate(args []string) int {
 	if err := createOrRefreshWorkspaceBaseline(ctx, root, id, now); err != nil {
 		return writeRuntimeError("internal_error", fmt.Sprintf("initialize workspace baseline: %v", err))
 	}
-	createCommitSHA, err := commitCreateWorkspace(ctx, root, id)
+	target := lifecycle.NewTarget(root, id, "", "workspaces/"+id)
+	createCommitSHA, err := snapshot(ctx, target, lifecycle.CreateRecord, snapshotInput{}, !c.skipSnapshots)
 	if err != nil {
 		return writeRuntimeError("internal_error", fmt.Sprintf("commit create change: %v", err))
 	}
 
+	c.events.Publish(ctx, lifecycle.Created, target)
 	if outputFormat == "json" {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          true,
@@ -304,67 +305,11 @@ func (c *CLI) promptLine(prompt string) (string, error) {
 }
 
 func validateWorkspaceID(id string) error {
-	if strings.TrimSpace(id) == "" {
-		return fmt.Errorf("id is required")
+	if strings.TrimSpace(id) == "" || id == "." || id == ".." {
+		return fmt.Errorf("id is required and must name a workspace")
 	}
 	if strings.ContainsAny(id, "/\\") {
 		return fmt.Errorf("must not contain path separators")
 	}
 	return nil
-}
-
-func resetCreateStaging(ctx context.Context, root string, args []string) {
-	for _, arg := range args {
-		if strings.TrimSpace(arg) == "" {
-			continue
-		}
-		_, _ = gitutil.Run(ctx, root, "reset", "-q", "--", arg)
-	}
-}
-
-func commitCreateWorkspace(ctx context.Context, root string, workspaceID string) (string, error) {
-	if err := ensureRootGitWorktree(ctx, root); err != nil {
-		return "", err
-	}
-	workspaceArg := filepath.ToSlash(filepath.Join("workspaces", workspaceID))
-	args := []string{workspaceArg}
-
-	workspacePrefix, err := toGitTopLevelPath(ctx, root, filepath.Join("workspaces", workspaceID))
-	if err != nil {
-		return "", err
-	}
-	workspacePrefix += string(filepath.Separator)
-	for _, arg := range args {
-		if _, err := gitutil.Run(ctx, root, "add", "-A", "--", arg); err != nil {
-			if strings.Contains(err.Error(), "did not match any files") || strings.Contains(err.Error(), "did not match any file") {
-				continue
-			}
-			resetCreateStaging(ctx, root, args)
-			return "", err
-		}
-	}
-	out, err := gitutil.Run(ctx, root, "diff", "--cached", "--name-only", "--", workspaceArg)
-	if err != nil {
-		resetCreateStaging(ctx, root, args)
-		return "", err
-	}
-	for _, p := range strings.Fields(out) {
-		p = filepath.Clean(filepath.FromSlash(p))
-		if strings.HasPrefix(p, workspacePrefix) {
-			continue
-		}
-		resetCreateStaging(ctx, root, args)
-		return "", fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-	}
-	commitArgs := []string{"commit", "--only", "-m", fmt.Sprintf("create: %s", workspaceID), "--", workspaceArg}
-	if _, err := gitutil.Run(ctx, root, commitArgs...); err != nil {
-		resetCreateStaging(ctx, root, args)
-		return "", err
-	}
-	resetCreateStaging(ctx, root, args)
-	sha, err := gitutil.Run(ctx, root, "rev-parse", "HEAD")
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(sha), nil
 }

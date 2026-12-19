@@ -96,3 +96,5 @@ The journal file is removed after successful completion.
 - general workflow history
 - per-command analytics
 - replacing canonical workspace metadata
+
+New close journals include `operation_id` for hook correlation. Legacy journals derive it from root, workspace ID and start time. Resume honors the saved commit decision and refuses uncertain HEAD changes.

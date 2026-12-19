@@ -111,3 +111,9 @@ Use the [opening hook](../../concepts/lifecycle-events.md) for the resolved batc
 No opener uses the same directory fallback as a missing runtime, with an explicit
 skipped-command diagnostic when requested. Publish only successful targets after
 work-state persistence and any required metadata commit.
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

@@ -81,3 +81,9 @@ Defaults:
 - `0` success
 - `3` business/runtime failure
 - `2` usage error
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

@@ -208,3 +208,9 @@ Add repositories from the existing repo pool to a workspace as Git worktrees.
 
 - `repos.last_fetched_at INTEGER NULL` (unix seconds, UTC)
 - `NULL` means unknown/stale and should be treated as fetch-required unless `--no-fetch` is set.
+
+## Snapshot adapter
+
+Apply the [workspace snapshot policy](../../concepts/adapters.md) when enabled.
+Verify the entire index and abort before committing if unrelated paths are staged.
+Preserve those changes. With the writer disabled skip snapshots and their prerequisites.

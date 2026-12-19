@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -18,13 +19,14 @@ const (
 )
 
 type CLI struct {
-	events  lifecycle.Bus
-	In      io.Reader
-	Out     io.Writer
-	Err     io.Writer
-	Version string
-	Commit  string
-	Date    string
+	skipSnapshots bool
+	events        lifecycle.Bus
+	In            io.Reader
+	Out           io.Writer
+	Err           io.Writer
+	Version       string
+	Commit        string
+	Date          string
 
 	inReader *bufio.Reader
 	Debug    bool
@@ -33,12 +35,19 @@ type CLI struct {
 }
 
 func New(out io.Writer, err io.Writer) *CLI {
-	return &CLI{
+	c := &CLI{
 		In:      os.Stdin,
 		Out:     out,
 		Err:     err,
 		Version: "dev",
 	}
+	if err := c.events.Subscribe(lifecycle.Closed, "cmux", func(ctx context.Context, e lifecycle.Envelope) error {
+		closeMappedCMUXWorkspacesBestEffort(ctx, e.Root, e.WorkspaceID, c.debugf)
+		return nil
+	}); err != nil {
+		panic(err)
+	}
+	return c
 }
 
 func (c *CLI) Run(args []string) int {
