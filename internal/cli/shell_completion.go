@@ -232,7 +232,7 @@ var kraCompletionPathFlags = map[string][]string{
 	"ws close":                {"--id", "--current", "--select", "--multi-select", "--force", "--format", "--no-commit", "--dry-run", "--help", "-h"},
 	"ws reopen":               {"--id", "--current", "--select", "--format", "--no-commit", "--dry-run", "--help", "-h"},
 	"ws purge":                {"--id", "--current", "--select", "--no-prompt", "--force", "--format", "--no-commit", "--dry-run", "--help", "-h"},
-	"ws log":                  {"--id", "--current", "--help", "-h"},
+	"ws log":                  {"--list", "--id", "--current", "--help", "-h"},
 	"ws lock":                 {"--id", "--current", "--select", "--multi-select", "--format", "--help", "-h"},
 	"ws unlock":               {"--id", "--current", "--select", "--multi-select", "--format", "--help", "-h"},
 }

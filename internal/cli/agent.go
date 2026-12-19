@@ -18,10 +18,12 @@ type agentPromptSpec struct {
 	DrillDownCommands           []string `json:"drill_down_commands"`
 }
 
+const recordGuidance = "At meaningful decisions, findings or verified outcomes, use kra ws log --id <id> -- \"what changed, why, relative evidence path\". Check --list to avoid duplicates. Skip secrets, transcripts and speculation. New entries may mirror to cmux."
+
 var defaultAgentPrompt = agentPromptSpec{
 	WhatKraIs: []string{
-		"kra is a filesystem-based workspace lifecycle CLI.",
-		"Main lifecycle: init -> ws create -> ws add-repo -> ws open -> ws close/reopen/purge.",
+		"kra is a personal archive of work. Workspaces may have no repository or ticket.",
+		"Follow the user’s file layout. Read original evidence and cite relative paths. Separate individual contributions from team outcomes and flag uncertainty.",
 		"KRA_ROOT stores active and archived workspaces and the root-local repo pool; global context state lives under KRA_HOME.",
 	},
 	RecommendedWorkflow: []string{
@@ -29,6 +31,9 @@ var defaultAgentPrompt = agentPromptSpec{
 		"kra ws create --id <id> --no-prompt --format json",
 		"kra ws add-repo --format json --id <id> --repo <repo-key> ... --yes",
 		"kra ws open --id <id> --format json",
+		"kra ws log --id <id> --list",
+		recordGuidance,
+		"kra ws list --archived --format json",
 		"kra ws close --dry-run --format json --id <id>",
 	},
 	AutomationRules: []string{
@@ -82,9 +87,10 @@ var defaultAgentPrompt = agentPromptSpec{
 
 var briefAgentPrompt = agentPromptSpec{
 	WhatKraIs: []string{
-		"kra = workspace lifecycle CLI (init -> ws create -> ws add-repo -> open -> close/reopen/purge).",
+		"kra = personal work archive. Follow user files and cite evidence. Never infer impact from completion.",
 	},
 	AutomationRules: []string{
+		recordGuidance,
 		"Automation: prefer --id over --current/--select, --format json where supported.",
 	},
 	SafeCommands: []string{

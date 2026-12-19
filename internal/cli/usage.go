@@ -255,7 +255,7 @@ func (c *CLI) printWSUsage(w io.Writer) {
   kra ws task [--id <id> | --current | --select]
   kra ws status [--id <id> | --current | --cmux-current | --select | --all]
   kra ws task <subcommand> [args]
-  kra ws log [--id <id> | --current] [--] <message>
+  kra ws log [--id <id> | --current] [--list | [--] <message>]
   kra ws list|ls [--archived] [--tree] [--format human|tsv|json]
   kra ws dashboard [--archived] [--workspace <id>] [--format human|json]
   kra ws lock [--id <id> | --current | --select | --multi-select] [--format human|json]
@@ -287,10 +287,10 @@ Set adapters.git.auto_commit: false to skip workspace snapshots while keeping Gi
 
 func (c *CLI) printWSLogUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  kra ws log [--id <id> | --current] [--] <message>
+  kra ws log [--id <id> | --current] [--list | [--] <message>]
 
-Append <message> to workspace log.txt.
-If CMUX_WORKSPACE_ID is set, also mirror to cmux sidebar log.
+Append a timestamped decision, finding or measurement to log.txt.
+--list prints existing entries. An enabled cmux adapter may mirror new entries.
 `)
 }
 

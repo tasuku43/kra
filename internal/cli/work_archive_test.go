@@ -58,10 +58,14 @@ func TestWorkArchiveWithoutAdapters(t *testing.T) {
 		write(filepath.Join(active, "notes", "decision.md"), evidence)
 		write(filepath.Join(active, "artifacts", "result.txt"), "42")
 		run(true, "ws", "log", "--id", id, "reviewed")
+		logText := run(true, "ws", "log", "--id", id, "--list")
+		if !strings.HasSuffix(logText, "\treviewed\n") {
+			t.Fatal(logText)
+		}
 		run(true, "ws", "close", "--id", id)
 		verify := func(dir string) {
 			t.Helper()
-			for name, want := range map[string]string{"notes/decision.md": evidence, "artifacts/result.txt": "42", "log.txt": "reviewed\n"} {
+			for name, want := range map[string]string{"notes/decision.md": evidence, "artifacts/result.txt": "42", "log.txt": logText} {
 				b, err := os.ReadFile(filepath.Join(dir, name))
 				if err != nil || string(b) != want {
 					t.Fatalf("%s %s: %q %v", dir, name, b, err)

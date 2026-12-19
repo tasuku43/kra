@@ -3,18 +3,21 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
-
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/tasuku43/kra/internal/app/lifecycle"
+	"github.com/tasuku43/kra/internal/app/records"
 	"github.com/tasuku43/kra/internal/infra/paths"
 )
 
 func (c *CLI) runWSLog(args []string) int {
 	workspaceID := ""
 	useCurrent := false
+	list := false
 	rest := append([]string{}, args...)
 
 parseFlags:
@@ -35,6 +38,9 @@ parseFlags:
 			}
 			workspaceID = strings.TrimSpace(rest[1])
 			rest = rest[2:]
+		case arg == "--list":
+			list = true
+			rest = rest[1:]
 		case arg == "--current":
 			useCurrent = true
 			rest = rest[1:]
@@ -77,7 +83,11 @@ parseFlags:
 	}
 
 	message := strings.Join(rest, " ")
-	if strings.TrimSpace(message) == "" {
+	if list && len(rest) > 0 {
+		fmt.Fprintln(c.Err, "--list cannot take a message")
+		return exitUsage
+	}
+	if !list && strings.TrimSpace(message) == "" {
 		fmt.Fprintln(c.Err, "log message is required")
 		c.printWSLogUsage(c.Err)
 		return exitUsage
@@ -119,7 +129,27 @@ parseFlags:
 	}
 
 	logPath := filepath.Join(workspacePath, "log.txt")
-	if err := appendWorkspaceLogLine(logPath, message); err != nil {
+	if list {
+		if err := records.CheckLog(logPath); err != nil {
+			fmt.Fprintln(c.Err, err)
+			return exitError
+		}
+		f, err := os.Open(logPath)
+		if os.IsNotExist(err) {
+			return exitOK
+		}
+		if err != nil {
+			fmt.Fprintln(c.Err, err)
+			return exitError
+		}
+		defer f.Close()
+		if _, err := io.Copy(c.Out, f); err != nil {
+			fmt.Fprintln(c.Err, err)
+			return exitError
+		}
+		return exitOK
+	}
+	if err := records.Append(logPath, message, time.Now()); err != nil {
 		fmt.Fprintf(c.Err, "append workspace log: %v\n", err)
 		return exitError
 	}
@@ -136,18 +166,6 @@ parseFlags:
 		styleMuted(fmt.Sprintf("workspace: %s", workspaceID), useColorOut),
 	)
 	return exitOK
-}
-
-func appendWorkspaceLogLine(path string, message string) error {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	if _, err := f.WriteString(message + "\n"); err != nil {
-		return err
-	}
-	return nil
 }
 
 // The private message is captured only by the mirror, never in the public envelope.

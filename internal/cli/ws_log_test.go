@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	krapaths "github.com/tasuku43/kra/internal/paths"
@@ -38,7 +39,7 @@ func TestCLI_WS_Log_AppendsToWorkspaceLog_AndMirrorsCMUX(t *testing.T) {
 	if readErr != nil {
 		t.Fatalf("read log file: %v", readErr)
 	}
-	if string(got) != "first message\n" {
+	if !strings.HasSuffix(string(got), "\tfirst message\n") {
 		t.Fatalf("log content = %q, want %q", string(got), "first message\n")
 	}
 	if len(logged) != 1 || logged[0] != "first message" {
@@ -90,7 +91,7 @@ func TestCLI_WS_Log_ResolvesCurrentWorkspaceByCWD(t *testing.T) {
 	if readErr != nil {
 		t.Fatalf("read log file: %v", readErr)
 	}
-	if string(got) != "second message\n" {
+	if !strings.HasSuffix(string(got), "\tsecond message\n") {
 		t.Fatalf("log content = %q, want %q", string(got), "second message\n")
 	}
 	if len(logged) != 0 {
@@ -131,5 +132,32 @@ func createWorkspaceForLogTest(t *testing.T, workspaceID string) {
 	code := c.Run([]string{"ws", "create", "--no-prompt", workspaceID})
 	if code != exitOK {
 		t.Fatalf("ws create exit code = %d, want %d (stderr=%q)", code, exitOK, err.String())
+	}
+}
+
+func TestLogReadAndLegacyAppend(t *testing.T) {
+	env := testutil.NewEnv(t)
+	initAndConfigureRootRepo(t, env.Root)
+	createWorkspaceForLogTest(t, "WS1")
+	p := filepath.Join(env.Root, "workspaces", "WS1", "log.txt")
+	var out, stderr bytes.Buffer
+	run := func(args ...string) int {
+		out.Reset()
+		return New(&out, &stderr).Run(append([]string{"ws", "log", "--id", "WS1"}, args...))
+	}
+	if run("--list") != 0 || out.Len() != 0 {
+		t.Fatal(stderr.String())
+	}
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("legacy"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if run("--", "list") != 0 || run("--list") != 0 || !strings.HasPrefix(out.String(), "legacy\n") || !strings.HasSuffix(out.String(), "Z\tlist\n") {
+		t.Fatal(out.String(), stderr.String())
+	}
+	if run("--list", "unexpected") == 0 {
+		t.Fatal("accepted message")
 	}
 }

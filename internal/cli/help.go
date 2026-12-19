@@ -43,6 +43,8 @@ type helpDoc struct {
 }
 
 var helpDocs = []helpDoc{
+	{Path: []string{"ws", "list"}, PrintHuman: (*CLI).printWSListUsage, Agent: helpSpec{Command: "kra ws list", Summary: "List active workspaces or use --archived for past work.", Automation: helpAutomationSpec{NonInteractive: true, JSONSupported: true, Idempotent: true, RecommendedInvocation: "kra ws list --archived --format json"}}},
+	{Path: []string{"ws", "log"}, PrintHuman: (*CLI).printWSLogUsage, Agent: helpSpec{Command: "kra ws log", Summary: recordGuidance, Automation: helpAutomationSpec{NonInteractive: true, RecommendedInvocation: "kra ws log --id <id> --list"}}},
 	{
 		Path: []string{"init"},
 		PrintHuman: func(c *CLI, w io.Writer) {

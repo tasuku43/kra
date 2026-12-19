@@ -646,6 +646,8 @@ At the start of work:
 - Use ## Tasks to understand the current, next, blocked, and completed work.
 
 While working:
+- ` + recordGuidance + `
+- Follow the user’s file layout. Cite original files and distinguish team outcomes from individual contributions.
 - Keep task status under ## Tasks in sync with actual progress.
 - Mark current work as doing and the next task as todo.
 - Keep task descriptions useful for resuming work.
