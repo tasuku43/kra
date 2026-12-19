@@ -16,11 +16,12 @@ Add multi-select execution mode to the existing workspace selector entrypoint wi
 - `--archived` (optional):
   - implied automatically by archived actions (`reopen`, `purge`)
   - invalid with active action (`close`)
-- default mode is commit-enabled for lifecycle actions.
+- For close, reopen and purge, inherit `adapters.git.auto_commit` (default true).
+  Resolve flag overrides once and pass the effective mode to every selected workspace.
 - `--no-commit` (optional):
   - disable lifecycle commits for selected action executions.
 - `--commit` (optional):
-  - accepted for backward compatibility and keeps default behavior.
+  - enable snapshots even when disabled in configuration.
 - `--yes` (optional): required in JSON mode for destructive actions
 - `--continue-on-error` (optional):
   - default: fail-fast
@@ -36,13 +37,15 @@ Add multi-select execution mode to the existing workspace selector entrypoint wi
 
 1. Resolve action (explicit or selector) and open shared selector in multi-select mode for workspace rows.
 2. Confirm selected set (empty selection aborts with non-zero exit).
-3. Execute the selected action per workspace using existing flow/orchestrator.
+3. Pass all selected IDs to [open](open.md) in one batch. If no opener is available,
+   reject multiple targets before emitting a shell action or advancing work state.
+   Other actions use their existing per-workspace flow.
 4. Aggregate per-workspace outcomes: `success`, `failed`, `skipped` (+ reason).
 
 ## Output
 
 - Human mode:
-  - selected action prints its own sections per workspace (`Risk:`/`Result:` as defined by each action command).
+  - open prints one batch result. Other actions print their own sections per workspace (`Risk:`/`Result:` as defined by each action command).
   - `ws --multi-select` itself does not print an additional aggregate `Result:` block.
 - JSON mode:
   - not implemented in MVP scope for `ws --multi-select`.

@@ -92,6 +92,12 @@ Open cmux workspace(s) from workspace action entrypoint and notify the user from
 - Commit messages:
   - single target: `open: <workspace-id>`
   - multiple targets: `open: <n> workspaces`
+- Before invoking the opener or emitting shell actions, when snapshots are enabled:
+  - For one resolved target, allow only its own metadata to be staged.
+  - For multiple resolved targets require a clean index. Any target can fail, and the
+    final commit may only include successful targets. Report `snapshot_preflight_failed`
+    before sending a startup command if this check fails.
+  - Recheck the index against the successful targets at commit time.
 - Staging allowlist:
   - `workspaces/<id>/.kra.meta.json` for each successful target
 - `.kra/state/cmux-workspaces.json` is ignored runtime-local state and must not be staged or committed, even when

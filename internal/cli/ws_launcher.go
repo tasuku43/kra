@@ -451,7 +451,6 @@ func extractFirstPositionalArg(args []string) (string, []string, bool) {
 func (c *CLI) runWSSelectMulti(args []string) int {
 	archivedScope := false
 	fixedAction := ""
-	doCommit := true
 	commitModeExplicit := ""
 
 	for len(args) > 0 {
@@ -467,7 +466,6 @@ func (c *CLI) runWSSelectMulti(args []string) int {
 				c.printWSUsage(c.Err)
 				return exitUsage
 			}
-			doCommit = true
 			commitModeExplicit = "commit"
 			args = args[1:]
 		case "--no-commit":
@@ -476,7 +474,6 @@ func (c *CLI) runWSSelectMulti(args []string) int {
 				c.printWSUsage(c.Err)
 				return exitUsage
 			}
-			doCommit = false
 			commitModeExplicit = "no-commit"
 			args = args[1:]
 		case "--archived":
@@ -575,56 +572,44 @@ func (c *CLI) runWSSelectMulti(args []string) int {
 		}
 		return exitError
 	}
-	if err := preflightWSSelectMultiAction(context.Background(), fixedAction, root, doCommit); err != nil {
-		fmt.Fprintf(c.Err, "%v\n", err)
-		return exitError
-	}
-
-	success := make([]string, 0, len(ids))
-	failed := make([]string, 0, len(ids))
-	for _, id := range ids {
-		code := c.runWSSelectMultiActionByID(fixedAction, id, doCommit)
-		if code == exitOK {
-			success = append(success, id)
-			continue
-		}
-		failed = append(failed, id)
-	}
-	if len(failed) > 0 {
-		return exitError
-	}
-	return exitOK
+	return c.runSelectedWorkspaceActions(root, fixedAction, ids, commitModeExplicit)
 }
 
-func (c *CLI) runWSSelectMultiActionByID(action string, workspaceID string, doCommit bool) int {
-	switch action {
-	case "open":
-		return c.runWSOpen([]string{"--id", workspaceID})
-	case "close":
-		args := []string{"--id", workspaceID}
-		if doCommit {
-			args = append([]string{"--commit"}, args...)
-		}
-		return c.runWSClose(args)
-	case "reopen":
-		args := []string{"--id", workspaceID}
-		if doCommit {
-			args = append([]string{"--commit"}, args...)
-		}
-		return c.runWSReopen(args)
-	case "lock":
-		return c.runWSLock([]string{"--id", workspaceID})
-	case "unlock":
-		return c.runWSUnlock([]string{"--id", workspaceID})
-	case "purge":
-		args := []string{"--id", workspaceID}
-		if doCommit {
-			args = append([]string{"--commit"}, args...)
-		}
-		return c.runWSPurge(args)
-	default:
-		return exitUsage
+func (c *CLI) runSelectedWorkspaceActions(root, action string, ids []string, commitMode string) int {
+	if len(ids) == 0 {
+		fmt.Fprintln(c.Err, "no workspaces selected")
+		return exitError
 	}
+	if action == "open" {
+		args := []string{"--multi-select"}
+		for _, id := range ids {
+			args = append(args, "--workspace", id)
+		}
+		return c.runWSOpenRuntime(args)
+	}
+
+	doCommit := !c.skipSnapshots
+	if commitMode != "" {
+		doCommit = commitMode == "commit"
+	}
+	if err := preflightWSSelectMultiAction(context.Background(), action, root, doCommit); err != nil {
+		fmt.Fprintln(c.Err, err)
+		return exitError
+	}
+	var args []string
+	if wsActionSupportsCommitMode(action) {
+		args = []string{"--no-commit"}
+		if doCommit {
+			args[0] = "--commit"
+		}
+	}
+	result := exitOK
+	for _, id := range ids {
+		if code := c.runWSFixedActionDirect(action, id, false, args); code != exitOK {
+			result = exitError
+		}
+	}
+	return result
 }
 
 func preflightWSSelectMultiAction(ctx context.Context, action string, root string, doCommit bool) error {

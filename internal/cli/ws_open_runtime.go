@@ -231,10 +231,15 @@ func (c *CLI) runWSOpenRuntime(args []string) int {
 	}
 
 	var scope []string
-	for _, t := range targets {
-		scope = append(scope, filepath.Join("workspaces", t.WorkspaceID, workspaceMetaFilename))
+	// Any batch member may fail. Only a single target is guaranteed to be
+	// in scope whenever a commit takes place. An empty allowlist requires a clean index.
+	if len(targets) == 1 {
+		scope = []string{filepath.Join("workspaces", targets[0].WorkspaceID, workspaceMetaFilename)}
 	}
 	if err := c.preflightSnapshot(context.Background(), root, scope...); err != nil {
+		if len(targets) > 1 {
+			err = fmt.Errorf("opening multiple workspaces with auto-commit requires a clean Git index: %w", err)
+		}
 		return c.writeWSOpenError(outputFormat, "snapshot_preflight_failed", workspaceHint, err.Error(), exitError)
 	}
 	out := c.openService().Run(context.Background(), appopen.Request{Root: root, Targets: targets, Concurrency: concurrency, Multi: multi, Command: openCommand})
