@@ -313,12 +313,6 @@ func (c *CLI) runWSRemoveRepo(args []string) int {
 	}
 
 	printRemoveRepoResult(c.Out, selected, useColorOut)
-	if shouldShiftCWD {
-		if err := emitShellActionCD(workspacePath); err != nil {
-			fmt.Fprintf(c.Err, "write shell action: %v\n", err)
-			return exitError
-		}
-	}
 	return exitOK
 }
 
@@ -449,20 +443,6 @@ func (c *CLI) runWSRemoveRepoJSON(root string, workspaceID string, wd string, ca
 			"repos":   repos,
 		},
 	})
-	if shouldShiftCWD {
-		if err := emitShellActionCD(workspacePath); err != nil {
-			_ = writeCLIJSON(c.Out, cliJSONResponse{
-				OK:          false,
-				Action:      "remove-repo",
-				WorkspaceID: workspaceID,
-				Error: &cliJSONError{
-					Code:    "internal_error",
-					Message: fmt.Sprintf("write shell action: %v", err),
-				},
-			})
-			return exitError
-		}
-	}
 	return exitOK
 }
 

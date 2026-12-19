@@ -36,7 +36,6 @@ Notes:
 - `kra template create` - create a workspace template scaffold.
 - `kra template remove` - remove a workspace template.
 - `kra template validate` - validate workspace templates.
-- `kra shell init` - print shell integration helper.
 - `kra shell completion` - print shell completion script.
 - `kra ws ...` - workspace lifecycle operations.
 - `kra doctor` - root diagnostics and optional staged remediation.

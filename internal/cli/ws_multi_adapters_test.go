@@ -77,7 +77,7 @@ func TestSelectedWorkspaceOpenIsOneBatch(t *testing.T) {
 		seedWorkspaceMeta(t, env.Root, "active", id)
 	}
 	action := filepath.Join(t.TempDir(), "shell-action")
-	t.Setenv(shellActionFileEnv, action)
+	t.Setenv("KRA_SHELL_ACTION_FILE", action)
 	var out, stderr bytes.Buffer
 	c := New(&out, &stderr)
 	c.bindTools(false)

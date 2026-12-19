@@ -38,7 +38,7 @@ Add multi-select execution mode to the existing workspace selector entrypoint wi
 1. Resolve action (explicit or selector) and open shared selector in multi-select mode for workspace rows.
 2. Confirm selected set (empty selection aborts with non-zero exit).
 3. Pass all selected IDs to [open](open.md) in one batch. If no opener is available,
-   reject multiple targets before emitting a shell action or advancing work state.
+   reject multiple targets before advancing work state.
    Other actions use their existing per-workspace flow.
 4. Aggregate per-workspace outcomes: `success`, `failed`, `skipped` (+ reason).
 

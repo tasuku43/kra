@@ -15,14 +15,14 @@ func TestOpen(t *testing.T) {
 	if err := bus.Subscribe(lifecycle.Opened, "test", func(_ context.Context, e lifecycle.Envelope) error { calls += e.WorkspaceID; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	s := Service{Events: &bus, ChangeDirectory: func(p string) error { calls += p; return nil }, Advance: func(_ string, _ []Item) error { calls += "+"; return nil }}
+	s := Service{Events: &bus, Advance: func(_ string, _ []Item) error { calls += "+"; return nil }}
 	r := Request{Targets: []Target{{WorkspaceID: "a", WorkspacePath: "workspaces/a"}}, Command: "private"}
 	ctx := context.Background()
-	if out := s.Run(ctx, r); calls != "workspaces/a+a" || strings.Contains(out.Fallback, r.Command) || !strings.Contains(out.Fallback, "skipped") {
+	if out := s.Run(ctx, r); calls != "" || strings.Contains(out.Fallback, r.Command) || !strings.Contains(out.Fallback, "skipped") {
 		t.Fatal(calls, out)
 	}
 	r.Targets = append(r.Targets, Target{WorkspaceID: "b"})
-	if out := s.Run(ctx, r); out.Code == "" || calls != "workspaces/a+a" {
+	if out := s.Run(ctx, r); out.Code == "" || calls != "" {
 		t.Fatal(calls, out)
 	}
 	var opened []lifecycle.Envelope
@@ -33,7 +33,7 @@ func TestOpen(t *testing.T) {
 		}
 		return Result{Results: []Item{{WorkspaceID: "b", WorkspacePath: "workspaces/b"}}, Failures: []Failure{{WorkspaceID: "a"}}}
 	}
-	if out := s.Run(ctx, r); calls != "workspaces/a+a+b" || len(out.Failures) != 1 {
+	if out := s.Run(ctx, r); calls != "+b" || len(out.Failures) != 1 {
 		t.Fatal(calls, out)
 	}
 	s.Record = func(_ context.Context, events []lifecycle.Envelope) (string, error) {
@@ -42,7 +42,7 @@ func TestOpen(t *testing.T) {
 		}
 		return "", errors.New("failed")
 	}
-	if out := s.Run(ctx, r); calls != "workspaces/a+a+b+" || out.Code != "workspace_state_commit_failed" {
+	if out := s.Run(ctx, r); calls != "+b+" || out.Code != "workspace_state_commit_failed" {
 		t.Fatal(calls, out)
 	}
 }

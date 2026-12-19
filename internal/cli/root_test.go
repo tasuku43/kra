@@ -70,10 +70,10 @@ func TestCLI_Root_Open_JSON_Success(t *testing.T) {
 	}
 }
 
-func TestCLI_Root_Open_JSON_FallbackToCD(t *testing.T) {
-	root := prepareCurrentRootForTest(t)
+func TestCLI_Root_Open_JSON_ResolvesPath(t *testing.T) {
+	prepareCurrentRootForTest(t)
 	actionFile := filepath.Join(t.TempDir(), "action.sh")
-	t.Setenv(shellActionFileEnv, actionFile)
+	t.Setenv("KRA_SHELL_ACTION_FILE", actionFile)
 
 	fake := &fakeCMUXOpenClient{
 		capabilities: cmuxctl.Capabilities{
@@ -97,15 +97,11 @@ func TestCLI_Root_Open_JSON_FallbackToCD(t *testing.T) {
 	if uerr := json.Unmarshal(out.Bytes(), &resp); uerr != nil {
 		t.Fatalf("json unmarshal error: %v", uerr)
 	}
-	if mode, _ := resp.Result["mode"].(string); mode != "fallback-cd" {
-		t.Fatalf("mode=%q, want fallback-cd", mode)
+	if mode, _ := resp.Result["mode"].(string); mode != "path-resolved" {
+		t.Fatalf("mode=%q, want path-resolved", mode)
 	}
-	action, readErr := os.ReadFile(actionFile)
-	if readErr != nil {
-		t.Fatalf("read action file: %v", readErr)
-	}
-	if !strings.HasPrefix(string(action), "cd ") || !strings.Contains(string(action), root) {
-		t.Fatalf("unexpected action: %q", string(action))
+	if _, err := os.Stat(actionFile); !os.IsNotExist(err) {
+		t.Fatal("unexpected shell action", err)
 	}
 }
 

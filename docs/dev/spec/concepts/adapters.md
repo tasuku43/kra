@@ -49,11 +49,10 @@ adapters:
 Register cmux once. Use [version-specific adapters](cmux-adapters.md) internally for
 root and workspace open, cleanup, log mirroring, document viewing and Todo sync.
 The cmux switch also covers root open and root Todo sync. With cmux disabled, root
-open returns the root directory through the shell integration without launching cmux.
+open returns the root directory as a path without launching cmux.
 
-- With no opener, Core returns the workspace directory and the existing single-target
-  shell action. For multiple targets without an opener, fail before mutation because
-  one shell cannot change to multiple directories. Never execute `--command` locally
+- With no opener, Core returns the workspace directory with mode path-resolved.
+  No state change, snapshot or opened event follows. Multiple targets require an opener. Never execute `--command` locally
   in fallback mode. Report skipped delivery explicitly without echoing command text.
 - When registered, cmux handles `workspace.opening` synchronously. Preserve
   [open](../commands/ws/open.md) create/reuse, group membership, mapping transaction,

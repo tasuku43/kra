@@ -21,8 +21,8 @@ Provide root-level helpers around the conceptual `KRA_ROOT`.
   - the group anchor is a dedicated cmux workspace at `KRA_ROOT` and is mirrored by mapping key `KRA_ROOT`
   - do not override the user's group collapse, pin, color, icon, or later name customization
   - when group capabilities are absent, open/reuse the legacy ungrouped `KRA_ROOT` target with a warning
-  - when cmux capability is unavailable, fallback to shell-action `cd <KRA_ROOT>`
-    - json: `mode=fallback-cd`, `runtime_available=false`
+  - when cmux capability is unavailable, return the root path without launching a terminal
+    - json: `mode=path-resolved`, `runtime_available=false`
 
 - `kra root migrate [--apply] [--format human|json]`
   - plan by default; mutate only when `--apply` is set

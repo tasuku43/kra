@@ -81,7 +81,7 @@ stays on disk. Arrange your own backups if you turn off snapshots.
 See the [configuration guide](docs/user/guides/CONFIG.md) for precedence and scope.
 
 When using `cmux`, `kra ws open` creates or reuses the corresponding `cmux` workspace and sends a cmux notification from that workspace. Use the notification action in cmux to jump to the workspace; `kra ws open` does not automatically steal focus. Pass `--command "<cmd>"` to send a startup command to the workspace terminal after it has opened in the workspace directory.
-In single-target open, if `cmux` capabilities are unavailable, `kra` falls back to directory-open behavior; with shell integration, it can also sync parent shell `cwd`.
+Without a compatible terminal adapter, single-target open prints the path without changing work state or launching commands.
 cmux Workspace Groups organize a KRA root and its workspaces, while `kra ws task sync` explicitly reconciles structured tasks with cmux native Todo. kra no longer creates or installs cmux Dock controls. Existing user-authored `.cmux/dock.json` files are preserved but unmanaged.
 For an existing root and active workspaces, run `kra root migrate --apply` to migrate the legacy pool,
 normalize existing worktree links for host/isolation use, and add missing workspace handoff files
@@ -95,15 +95,10 @@ For day-to-day operations (`repo add`, `ws add-repo`, `ws close`, `ws task`, `ws
 - `docs/user/guides/TASKS.md`
 - `docs/user/guides/WORKSPACE_DOCS.md`
 
-## Shell Integration (Recommended)
+## Shell completion
 
-If you use `kra ws close` or the directory fallback path of `kra ws open`, enable shell integration to sync your parent shell `cwd`.
-
-This prevents staying in a deleted directory after closing a workspace from inside that workspace path.
-
-Setup and details:
-
-- `docs/user/guides/SHELL_INTEGRATION.md`
+Remove any old `kra shell init` wrapper from shell startup and restart your shell.
+Completion remains available via `kra shell completion`. Leave a worktree before closing it.
 
 ## Core Features
 

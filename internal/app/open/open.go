@@ -34,11 +34,10 @@ type Result struct {
 }
 type Provider func(context.Context, []lifecycle.Envelope, Request) Result
 type Service struct {
-	Provider        Provider
-	ChangeDirectory func(string) error
-	Advance         func(string, []Item) error
-	Record          func(context.Context, []lifecycle.Envelope) (string, error)
-	Events          *lifecycle.Bus
+	Provider Provider
+	Advance  func(string, []Item) error
+	Record   func(context.Context, []lifecycle.Envelope) (string, error)
+	Events   *lifecycle.Bus
 }
 
 func (s Service) Run(ctx context.Context, r Request) Result {
@@ -59,7 +58,6 @@ func (s Service) Run(ctx context.Context, r Request) Result {
 		targets[t.WorkspaceID] = target
 		batch = append(batch, target)
 	}
-	first := r.Targets[0]
 	if err := ctx.Err(); err != nil {
 		return Result{Code: "internal_error", Message: err.Error()}
 	}
@@ -77,13 +75,10 @@ func (s Service) Run(ctx context.Context, r Request) Result {
 		if len(r.Targets) != 1 {
 			return Result{Code: "opener_unavailable", Message: out.Fallback + "; directory fallback supports a single target only"}
 		}
-		if err := s.ChangeDirectory(first.WorkspacePath); err != nil {
-			return Result{Code: "internal_error", Message: fmt.Sprintf("write shell action: %v", err)}
-		}
 		if r.Command != "" {
 			out.Fallback += "; startup command skipped"
 		}
-		out.Results = []Item{{WorkspaceID: first.WorkspaceID, WorkspacePath: first.WorkspacePath}}
+		return out
 	}
 	if r.RootOnly || len(out.Results) == 0 {
 		return out

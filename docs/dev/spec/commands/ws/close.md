@@ -122,11 +122,9 @@ This flow must be recoverable when interrupted after irreversible filesystem pha
 
 In default commit mode, unrelated changes must not be included in lifecycle commits.
 
-### Shell synchronization for close
+### Process cwd
 
-- When process cwd was shifted to `KRA_ROOT` due to target-workspace containment, successful close must emit
-  shell action `cd '<KRA_ROOT>'` via action-file protocol.
-- On failure, parent-shell cwd must not be modified.
+Only the kra process moves. Leave the worktree before invoking close from a parent shell.
 
 ## Notes
 

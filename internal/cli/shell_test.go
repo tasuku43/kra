@@ -24,91 +24,10 @@ func TestCLI_Shell_Help(t *testing.T) {
 	}
 }
 
-func TestCLI_Shell_Init_Zsh_PrintsEvalReadyFunction(t *testing.T) {
-	var out bytes.Buffer
-	var err bytes.Buffer
-	c := New(&out, &err)
-
-	code := c.Run([]string{"shell", "init", "zsh"})
-	if code != exitOK {
-		t.Fatalf("exit code=%d, want=%d (stderr=%q)", code, exitOK, err.String())
-	}
-	text := out.String()
-	if !strings.Contains(text, `eval "$(kra shell init zsh)"`) {
-		t.Fatalf("missing bootstrap hint: %q", text)
-	}
-	if !strings.Contains(text, "kra() {") {
-		t.Fatalf("missing function definition: %q", text)
-	}
-	if !strings.Contains(text, `KRA_SHELL_ACTION_FILE="$__kra_action_file"`) {
-		t.Fatalf("missing action file env wiring: %q", text)
-	}
-	if !strings.Contains(text, `command kra "$@"`) {
-		t.Fatalf("missing unified command passthrough: %q", text)
-	}
-	if !strings.Contains(text, `if [ -s "$__kra_action_file" ]; then`) {
-		t.Fatalf("missing action file apply block: %q", text)
-	}
-}
-
-func TestRenderShellInitScript_UnsupportedShell(t *testing.T) {
-	_, err := renderShellInitScript("nushell", false)
-	if err == nil {
-		t.Fatal("expected unsupported shell error")
-	}
-}
-
-func TestCLI_Shell_Init_WithCompletion_Zsh_IncludesCompletionScript(t *testing.T) {
-	var out bytes.Buffer
-	var err bytes.Buffer
-	c := New(&out, &err)
-
-	code := c.Run([]string{"shell", "init", "zsh", "--with-completion"})
-	if code != exitOK {
-		t.Fatalf("exit code=%d, want=%d (stderr=%q)", code, exitOK, err.String())
-	}
-	text := out.String()
-	if !strings.Contains(text, "kra() {") {
-		t.Fatalf("missing shell init function: %q", text)
-	}
-	if !strings.Contains(text, "compdef _kra_completion kra") {
-		t.Fatalf("missing zsh completion section: %q", text)
-	}
-}
-
-func TestCLI_Shell_Init_WithCompletion_Bash_IncludesCompletionScript(t *testing.T) {
-	var out bytes.Buffer
-	var err bytes.Buffer
-	c := New(&out, &err)
-
-	code := c.Run([]string{"shell", "init", "bash", "--with-completion"})
-	if code != exitOK {
-		t.Fatalf("exit code=%d, want=%d (stderr=%q)", code, exitOK, err.String())
-	}
-	text := out.String()
-	if !strings.Contains(text, "kra() {") {
-		t.Fatalf("missing shell init function: %q", text)
-	}
-	if !strings.Contains(text, "complete -o default -F _kra_completion kra") {
-		t.Fatalf("missing bash completion section: %q", text)
-	}
-}
-
-func TestCLI_Shell_Init_WithCompletion_Fish_IncludesCompletionScript(t *testing.T) {
-	var out bytes.Buffer
-	var err bytes.Buffer
-	c := New(&out, &err)
-
-	code := c.Run([]string{"shell", "init", "fish", "--with-completion"})
-	if code != exitOK {
-		t.Fatalf("exit code=%d, want=%d (stderr=%q)", code, exitOK, err.String())
-	}
-	text := out.String()
-	if !strings.Contains(text, "function kra") {
-		t.Fatalf("missing fish init function: %q", text)
-	}
-	if !strings.Contains(text, "complete -c kra -f") {
-		t.Fatalf("missing fish completion section: %q", text)
+func TestRetiredShellInit(t *testing.T) {
+	var out, stderr bytes.Buffer
+	if New(&out, &stderr).Run([]string{"shell", "init", "zsh"}) != exitUsage || out.Len() != 0 {
+		t.Fatal(out.String(), stderr.String())
 	}
 }
 

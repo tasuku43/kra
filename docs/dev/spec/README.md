@@ -75,7 +75,6 @@ Implementation should reference these specs. When behavior changes, update the s
   - `commands/template/create.md`: `kra template create`
   - `commands/template/remove.md`: `kra template remove` / `kra template rm`
   - `commands/template/validate.md`: `kra template validate`
-  - `commands/shell/init.md`: `kra shell init`
   - `commands/shell/completion.md`: `kra shell completion`
   - `commands/serve.md`: removed `kra serve` tombstone
   - `commands/task.md`: root inbox commands and native Todo sync

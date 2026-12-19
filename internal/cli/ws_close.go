@@ -286,12 +286,6 @@ func (c *CLI) runWSClose(args []string) int {
 		}
 	}
 
-	if shouldShiftCWD {
-		if err := emitShellActionCD(root); err != nil {
-			fmt.Fprintf(c.Err, "write shell action: %v\n", err)
-			return exitError
-		}
-	}
 	c.debugf("ws close completed archived=%v", archived)
 	return exitOK
 }
@@ -448,20 +442,6 @@ func (c *CLI) runWSCloseJSON(workspaceID string, force bool, wd string, root str
 			},
 		})
 		return exitError
-	}
-	if shouldShiftCWD {
-		if err := emitShellActionCD(root); err != nil {
-			_ = writeCLIJSON(c.Out, cliJSONResponse{
-				OK:          false,
-				Action:      "close",
-				WorkspaceID: workspaceID,
-				Error: &cliJSONError{
-					Code:    "internal_error",
-					Message: fmt.Sprintf("write shell action: %v", err),
-				},
-			})
-			return exitError
-		}
 	}
 	_ = writeCLIJSON(c.Out, cliJSONResponse{
 		OK:          true,

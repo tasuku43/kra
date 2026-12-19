@@ -143,7 +143,7 @@ func TestCLI_WS_RemoveRepo_JSON_ShiftsCWDWhenInsideTargetWorkspace(t *testing.T)
 	}
 
 	actionFile := filepath.Join(t.TempDir(), "action.sh")
-	t.Setenv(shellActionFileEnv, actionFile)
+	t.Setenv("KRA_SHELL_ACTION_FILE", actionFile)
 
 	var out bytes.Buffer
 	var errBuf bytes.Buffer
@@ -176,13 +176,8 @@ func TestCLI_WS_RemoveRepo_JSON_ShiftsCWDWhenInsideTargetWorkspace(t *testing.T)
 		t.Fatalf("process cwd = %q (resolved=%q), want %q (resolved=%q)", afterWD, afterResolved, workspacePath, workspaceResolved)
 	}
 
-	actionBytes, actionErr := os.ReadFile(actionFile)
-	if actionErr != nil {
-		t.Fatalf("read action file: %v", actionErr)
-	}
-	action := string(actionBytes)
-	if !strings.Contains(action, workspacePath) {
-		t.Fatalf("shell action should include workspace path: %q", action)
+	if _, err := os.Stat(actionFile); !os.IsNotExist(err) {
+		t.Fatal("unexpected shell action", err)
 	}
 }
 

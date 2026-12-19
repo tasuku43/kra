@@ -398,7 +398,7 @@ func TestCLI_CMUX_Open_JSON_FallbacksToDirectoryWhenCapabilityMissing(t *testing
 		t.Fatalf("write workspace meta: %v", err)
 	}
 	actionFile := filepath.Join(t.TempDir(), "action.sh")
-	t.Setenv(shellActionFileEnv, actionFile)
+	t.Setenv("KRA_SHELL_ACTION_FILE", actionFile)
 
 	fake := &fakeCMUXOpenClient{
 		capabilities: cmuxctl.Capabilities{
@@ -430,22 +430,18 @@ func TestCLI_CMUX_Open_JSON_FallbacksToDirectoryWhenCapabilityMissing(t *testing
 		t.Fatalf("unexpected json response: %+v", resp)
 	}
 	mode, _ := resp.Result["mode"].(string)
-	if mode != "fallback-cd" {
-		t.Fatalf("mode = %q, want %q (result=%+v)", mode, "fallback-cd", resp.Result)
+	if mode != "path-resolved" {
+		t.Fatalf("mode = %q, want %q (result=%+v)", mode, "path-resolved", resp.Result)
 	}
 	runtimeAvailable, ok := resp.Result["runtime_available"].(bool)
 	if !ok || runtimeAvailable {
 		t.Fatalf("runtime_available = %v, want false", resp.Result["runtime_available"])
 	}
 
-	action, readErr := os.ReadFile(actionFile)
-	if readErr != nil {
-		t.Fatalf("read action file: %v", readErr)
+	if _, err := os.Stat(actionFile); !os.IsNotExist(err) {
+		t.Fatal("unexpected shell action", err)
 	}
-	if !strings.HasPrefix(string(action), "cd ") || !strings.Contains(string(action), wsPath) {
-		t.Fatalf("unexpected shell action: %q", string(action))
-	}
-	assertWorkspaceWorkState(t, wsPath, workspaceWorkStateInProgress)
+	assertWorkspaceWorkState(t, wsPath, workspaceWorkStateTodo)
 }
 
 func TestCLI_CMUX_Open_JSON_CapabilityMissing_MultiTargetRemainsError(t *testing.T) {
@@ -500,7 +496,7 @@ func TestCLI_CMUX_Open_Human_FallbacksToDirectoryWhenCapabilityMissing(t *testin
 		t.Fatalf("mkdir workspace: %v", err)
 	}
 	actionFile := filepath.Join(t.TempDir(), "action.sh")
-	t.Setenv(shellActionFileEnv, actionFile)
+	t.Setenv("KRA_SHELL_ACTION_FILE", actionFile)
 
 	fake := &fakeCMUXOpenClient{
 		capabilities: cmuxctl.Capabilities{
@@ -523,15 +519,11 @@ func TestCLI_CMUX_Open_Human_FallbacksToDirectoryWhenCapabilityMissing(t *testin
 	if err.Len() != 0 {
 		t.Fatalf("stderr should be empty in human fallback mode: %q", err.String())
 	}
-	if !strings.Contains(out.String(), "fallback-cd") {
+	if !strings.Contains(out.String(), "path-resolved") {
 		t.Fatalf("stdout should mention fallback mode: %q", out.String())
 	}
-	action, readErr := os.ReadFile(actionFile)
-	if readErr != nil {
-		t.Fatalf("read action file: %v", readErr)
-	}
-	if !strings.HasPrefix(string(action), "cd ") || !strings.Contains(string(action), wsPath) {
-		t.Fatalf("unexpected shell action: %q", string(action))
+	if _, err := os.Stat(actionFile); !os.IsNotExist(err) {
+		t.Fatal("unexpected shell action", err)
 	}
 }
 

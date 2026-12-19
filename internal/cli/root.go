@@ -186,7 +186,7 @@ func (c *CLI) runRootOpen(args []string) int {
 		return c.writeRootRuntimeError(outputFormat, "root.open", openResult.Code, openResult.Message)
 	}
 	if openResult.Fallback != "" {
-		return c.writeRootOpenCDFallback(outputFormat, root, openResult.Fallback)
+		return c.writeRootOpenPathFallback(outputFormat, root, openResult.Fallback)
 	}
 	if len(openResult.Results) != 1 {
 		return c.writeRootRuntimeError(outputFormat, "root.open", "internal_error", "unexpected open result")
@@ -221,7 +221,7 @@ func (c *CLI) runRootOpen(args []string) int {
 	return exitOK
 }
 
-func (c *CLI) writeRootOpenCDFallback(format string, root string, reason string) int {
+func (c *CLI) writeRootOpenPathFallback(format string, root string, reason string) int {
 	trimmedReason := strings.TrimSpace(reason)
 	if trimmedReason == "" {
 		trimmedReason = "workspace runtime is not available"
@@ -233,8 +233,8 @@ func (c *CLI) writeRootOpenCDFallback(format string, root string, reason string)
 			Action: "root.open",
 			Result: map[string]any{
 				"root":              root,
-				"mode":              "fallback-cd",
-				"cwd_synced":        true,
+				"mode":              "path-resolved",
+				"cwd_synced":        false,
 				"runtime_available": false,
 				"fallback_reason":   trimmedReason,
 			},
@@ -245,9 +245,9 @@ func (c *CLI) writeRootOpenCDFallback(format string, root string, reason string)
 	printResultSection(
 		c.Out,
 		useColor,
-		styleSuccess("Opened 1 / 1", useColor),
+		styleSuccess("Path resolved (no terminal opened)", useColor),
 		fmt.Sprintf("%s %s", styleSuccess("✔", useColor), root),
-		styleMuted("mode: fallback-cd", useColor),
+		styleMuted("mode: path-resolved", useColor),
 		styleMuted(fmt.Sprintf("note: %s", trimmedReason), useColor),
 	)
 	return exitOK

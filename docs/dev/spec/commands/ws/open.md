@@ -42,7 +42,7 @@ Open cmux workspace(s) from workspace action entrypoint and notify the user from
     `<cmd>\n` to the selected surface
   - for reused cmux workspaces, send `<cmd>\n` to the selected surface
   - command send failures are command failures (`cmux_send_command_failed`) rather than best-effort warnings
-  - in fallback directory-open mode, `--command` is not executed
+  - in path-only mode, `--command` is not executed
 - On successful open, advance each succeeded target's `.kra.meta.json.workspace.work_state` to
   `in-progress`.
   - transition is monotonic (`todo -> in-progress`)
@@ -69,8 +69,8 @@ Open cmux workspace(s) from workspace action entrypoint and notify the user from
   - missing group capabilities retain the ungrouped flow and return a non-fatal warning
 - cmux capability fallback:
   - when cmux runtime/capabilities are unavailable (`cmux_capability_missing`) and target is single workspace,
-    command falls back to directory-open behavior (emit shell action `cd <workspace-path>`)
-  - fallback response marks `mode=fallback-cd` and keeps `cwd_synced=true`
+    return the path without modifying state or publishing workspace.opened
+  - fallback response marks `mode=path-resolved` and `cwd_synced=false`
   - when multiple targets are requested, fallback is not applied (return `cmux_capability_missing`)
 - Newly-created runtime compensation:
   - a newly-created cmux workspace remains provisional until required workspace/group setup, optional command
@@ -92,7 +92,7 @@ Open cmux workspace(s) from workspace action entrypoint and notify the user from
 - Commit messages:
   - single target: `open: <workspace-id>`
   - multiple targets: `open: <n> workspaces`
-- Before invoking the opener or emitting shell actions, when snapshots are enabled:
+- Before invoking the opener, when snapshots are enabled:
   - For one resolved target, allow only its own metadata to be staged.
   - For multiple resolved targets require a clean index. Any target can fail, and the
     final commit may only include successful targets. Report `snapshot_preflight_failed`
@@ -102,13 +102,13 @@ Open cmux workspace(s) from workspace action entrypoint and notify the user from
   - `workspaces/<id>/.kra.meta.json` for each successful target
 - `.kra/state/cmux-workspaces.json` is ignored runtime-local state and must not be staged or committed, even when
   the file exists.
-- In fallback directory-open mode, the allowlist only captures workspace metadata changes.
+- Path resolution creates no snapshot.
 - Preserve unrelated staged changes outside the allowlist.
 - If the operation produces no Git diff, do not create an empty commit.
 
 ## Notes
 
-- Parent shell cwd mutation still follows action-file protocol.
+- Terminal actions belong to the registered adapter. Never change the parent shell.
 - Workspace-level command shape is `kra ws open ...`.
 
 ## Lifecycle integration

@@ -50,7 +50,7 @@ func TestWorkArchiveWithoutAdapters(t *testing.T) {
 	run(false, "ws", "doc", "open", "--id", "RESEARCH", "--format", "json", "workspace.md")
 	for _, id := range []string{"RESEARCH", "WS1"} {
 		output := run(true, "ws", "open", "--id", id, "--command", "private-command", "--format", "json")
-		if !strings.Contains(output, "fallback-cd") || strings.Contains(output, "private-command") {
+		if !strings.Contains(output, "path-resolved") || strings.Contains(output, "private-command") {
 			t.Fatal(output)
 		}
 		evidence := "Decision for " + id + "\nSee [measurement](../artifacts/result.txt)\n"

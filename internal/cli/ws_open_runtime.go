@@ -236,23 +236,25 @@ func (c *CLI) runWSOpenRuntime(args []string) int {
 	if len(targets) == 1 {
 		scope = []string{filepath.Join("workspaces", targets[0].WorkspaceID, workspaceMetaFilename)}
 	}
-	if err := c.preflightSnapshot(context.Background(), root, scope...); err != nil {
-		if len(targets) > 1 {
-			err = fmt.Errorf("opening multiple workspaces with auto-commit requires a clean Git index: %w", err)
+	if c.tools.open != nil {
+		if err := c.preflightSnapshot(context.Background(), root, scope...); err != nil {
+			if len(targets) > 1 {
+				err = fmt.Errorf("opening multiple workspaces with auto-commit requires a clean Git index: %w", err)
+			}
+			return c.writeWSOpenError(outputFormat, "snapshot_preflight_failed", workspaceHint, err.Error(), exitError)
 		}
-		return c.writeWSOpenError(outputFormat, "snapshot_preflight_failed", workspaceHint, err.Error(), exitError)
 	}
 	out := c.openService().Run(context.Background(), appopen.Request{Root: root, Targets: targets, Concurrency: concurrency, Multi: multi, Command: openCommand})
 	if out.Code != "" {
 		return c.writeWSOpenError(outputFormat, out.Code, workspaceHint, out.Message, exitError)
 	}
 	if out.Fallback != "" {
-		return c.writeWSOpenCDFallback(outputFormat, targets[0], out.Fallback)
+		return c.writeWSOpenPathFallback(outputFormat, targets[0], out.Fallback)
 	}
 	return c.writeWSOpenResult(outputFormat, multi, out.Results, append(out.Failures, preFailures...))
 }
 
-func (c *CLI) writeWSOpenCDFallback(format string, target appopen.Target, trimmedReason string) int {
+func (c *CLI) writeWSOpenPathFallback(format string, target appopen.Target, trimmedReason string) int {
 	if format == "json" {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          true,
@@ -261,8 +263,8 @@ func (c *CLI) writeWSOpenCDFallback(format string, target appopen.Target, trimme
 			Result: map[string]any{
 				"kra_workspace_id":   target.WorkspaceID,
 				"kra_workspace_path": target.WorkspacePath,
-				"mode":               "fallback-cd",
-				"cwd_synced":         true,
+				"mode":               "path-resolved",
+				"cwd_synced":         false,
 				"runtime_available":  false,
 				"fallback_reason":    trimmedReason, "command_executed": false,
 			},
@@ -272,10 +274,10 @@ func (c *CLI) writeWSOpenCDFallback(format string, target appopen.Target, trimme
 
 	useColor := writerSupportsColor(c.Out)
 	body := []string{
-		fmt.Sprintf("%s%s", uiIndent, styleSuccess("Opened 1 / 1", useColor)),
-		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("mode", useColor), "fallback-cd"),
+		fmt.Sprintf("%s%s", uiIndent, styleSuccess("Path resolved (no terminal opened)", useColor)),
+		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("mode", useColor), "path-resolved"),
 		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleAccent("kra", useColor), target.WorkspaceID),
-		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("cwd", useColor), target.WorkspacePath),
+		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("path", useColor), target.WorkspacePath),
 		fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("note", useColor), trimmedReason),
 	}
 	printSection(c.Out, renderResultTitle(useColor), body, sectionRenderOptions{
@@ -334,7 +336,7 @@ func (c *CLI) writeWSOpenResult(format string, multi bool, results []wsOpenResul
 					"cmux_workspace_id":  result.RuntimeID,
 					"ordinal":            result.Ordinal,
 					"title":              result.Title,
-					"cwd_synced":         true,
+					"cwd_synced":         false,
 					"reused_existing":    result.ReusedExisting,
 					"command":            result.Command,
 					"command_executed":   result.CommandExecuted,
@@ -351,7 +353,7 @@ func (c *CLI) writeWSOpenResult(format string, multi bool, results []wsOpenResul
 				"cmux_workspace_id":  result.RuntimeID,
 				"ordinal":            result.Ordinal,
 				"title":              result.Title,
-				"cwd_synced":         true,
+				"cwd_synced":         false,
 				"reused_existing":    result.ReusedExisting,
 				"command":            result.Command,
 				"command_executed":   result.CommandExecuted,
@@ -398,7 +400,7 @@ func (c *CLI) writeWSOpenResult(format string, multi bool, results []wsOpenResul
 			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleAccent("kra", useColor), result.WorkspaceID),
 			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleAccent("runtime", useColor), result.RuntimeID),
 			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("title", useColor), result.Title),
-			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("cwd", useColor), result.WorkspacePath),
+			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("path", useColor), result.WorkspacePath),
 		}
 		if strings.TrimSpace(result.Command) != "" {
 			body = append(body, fmt.Sprintf("%s%s %s: %t", uiIndent, styleMuted("•", useColor), styleMuted("command_executed", useColor), result.CommandExecuted))
@@ -711,7 +713,7 @@ func (c *CLI) writeWSOpenError(format string, code string, workspaceID string, m
 }
 
 func (c *CLI) openService() appopen.Service {
-	svc := appopen.Service{Provider: c.tools.open, ChangeDirectory: emitShellActionCD, Events: &c.events,
+	svc := appopen.Service{Provider: c.tools.open, Events: &c.events,
 		Advance: func(root string, items []appopen.Item) error {
 			return markWSOpenResultsInProgress(root, items, time.Now().Unix())
 		},

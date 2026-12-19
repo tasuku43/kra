@@ -91,7 +91,7 @@ inspect or mutate Dock configuration.
   - newly created cmux workspaces start in the workspace directory, then receive `<cmd>`
   - reused cmux workspaces receive `<cmd>` on their selected surface
 
-In single-target open (`--id` or `--current`), if `cmux` capabilities are unavailable, `kra` falls back to directory-open behavior. With shell integration enabled, this can synchronize parent shell `cwd`.
+Without an opener, single-target open only returns the path.
 
 ## Close behavior
 
