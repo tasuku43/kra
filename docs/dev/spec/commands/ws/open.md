@@ -52,7 +52,7 @@ Open cmux workspace(s) from workspace action entrypoint and notify the user from
   - when no mapping exists, create a new cmux workspace with direct `cwd`, title, `focus=false`, and membership
     in the root Workspace Group in one `workspace.create` operation
   - creation uses a UUID `operation_id` for durable at-most-once startup when the cmux method supports it
-  - if a typed create response is lost while the caller remains active, retry exactly once with the same
+  - if a typed create response is lost while the caller remains active and the [selected adapter](../../concepts/cmux-adapters.md) supports idempotent retry, retry exactly once with the same
     `operation_id`; if the result stays uncertain, expose the operation/window/group identity for manual repair
   - after a cmux workspace is created/reused, raise a best-effort `cmux notify` notification from that opened
     workspace (`--workspace <cmux-workspace-id> --surface <selected-surface-id>`)

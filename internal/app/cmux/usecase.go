@@ -51,6 +51,7 @@ func NewService(newClient NewClientFunc, newStore NewStoreFunc) *Service {
 }
 
 type OpenTarget struct {
+	OperationID   string
 	WorkspaceID   string
 	WorkspacePath string
 	Title         string

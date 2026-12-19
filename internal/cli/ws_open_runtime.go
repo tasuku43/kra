@@ -11,6 +11,7 @@ import (
 	"time"
 
 	appcmux "github.com/tasuku43/kra/internal/app/cmux"
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	appopen "github.com/tasuku43/kra/internal/app/open"
 	"github.com/tasuku43/kra/internal/cmuxmap"
 	"github.com/tasuku43/kra/internal/infra/cmuxctl"
@@ -279,34 +280,19 @@ func (c *CLI) writeWSOpenCDFallback(format string, target appopen.Target, trimme
 	return exitOK
 }
 
-func commitWSOpenMetadata(ctx context.Context, root string, results []wsOpenResult) (string, error) {
-	if len(results) == 0 {
+func commitWSOpenMetadata(ctx context.Context, events []lifecycle.Envelope) (string, error) {
+	if len(events) == 0 {
 		return "", nil
 	}
-	allowlist := make([]string, 0, len(results))
-	seen := map[string]bool{}
-	ids := make([]string, 0, len(results))
-	for _, result := range results {
-		if strings.TrimSpace(result.WorkspaceID) == "" || strings.TrimSpace(result.WorkspacePath) == "" {
-			continue
-		}
-		pathspec, err := workspaceMetaCommitPathspec(root, result.WorkspacePath)
-		if err != nil {
-			return "", err
-		}
-		if !seen[pathspec] {
-			seen[pathspec] = true
-			allowlist = append(allowlist, pathspec)
-		}
-		ids = append(ids, result.WorkspaceID)
+	paths := make([]string, len(events))
+	for i, e := range events {
+		paths[i] = filepath.Join(e.After, workspaceMetaFilename)
 	}
-	message := "open: workspace"
-	if len(ids) == 1 {
-		message = fmt.Sprintf("open: %s", ids[0])
-	} else if len(ids) > 1 {
-		message = fmt.Sprintf("open: %d workspaces", len(ids))
+	message := "open: " + events[0].WorkspaceID
+	if len(events) > 1 {
+		message = fmt.Sprintf("open: %d workspaces", len(events))
 	}
-	return commitSnapshot(ctx, root, message, allowlist, false, nil)
+	return commitSnapshot(ctx, events[0].Root, message, paths, false, nil)
 }
 
 type wsOpenResult = appopen.Item
@@ -730,12 +716,12 @@ func (c *CLI) openService() appopen.Service {
 	}
 	return svc
 }
-func (c *CLI) openCMUX(ctx context.Context, req appopen.Request) appopen.Result {
+func (c *CLI) openCMUX(ctx context.Context, events []lifecycle.Envelope, req appopen.Request) appopen.Result {
 	svc := appcmux.NewService(func() appcmux.Client { return wsOpenClientAdapter{inner: newCMUXOpenClient()} }, newCMUXMapStore)
 	svc.Debugf = c.debugf
 	targets := make([]appcmux.OpenTarget, len(req.Targets))
 	for i, t := range req.Targets {
-		targets[i] = appcmux.OpenTarget(t)
+		targets[i] = appcmux.OpenTarget{WorkspaceID: t.WorkspaceID, WorkspacePath: t.WorkspacePath, Title: t.Title, OperationID: events[i].OperationID}
 	}
 	res, code, msg := svc.Open(ctx, req.Root, targets, req.Concurrency, req.Multi, req.Command)
 	if code == "cmux_capability_missing" {

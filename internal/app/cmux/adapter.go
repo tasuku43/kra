@@ -13,7 +13,19 @@ type workspaceAdapter interface {
 	create(context.Context, Client, OpenTarget, string, *cmuxmap.GroupMapping) (id, handle, code, message string)
 }
 type legacyAdapter struct{}
-type groupedAdapter struct{}
+type groupedAdapter struct{ retryCreate bool }
+
+// Bind the same write guarantee to child creation and root anchor repair.
+func (a groupedAdapter) createAtomic(ctx context.Context, creator workspaceOptionsClient, opts cmuxctl.WorkspaceCreateOptions) (cmuxctl.WorkspaceCreateResult, error) {
+	if a.retryCreate {
+		return createWorkspaceWithIdempotencyRetry(ctx, creator, opts)
+	}
+	created, err := creator.CreateWorkspaceWithOptions(ctx, opts)
+	if err != nil {
+		return created, fmt.Errorf("workspace.create failed without retry (operation_id=%s window_id=%s group_id=%s): %w", opts.OperationID, opts.WindowID, opts.GroupID, err)
+	}
+	return created, nil
+}
 
 func resolveWorkspaceAdapter(caps cmuxctl.Capabilities) (workspaceAdapter, error) {
 	if !supportsWorkspaceGroups(caps) {
@@ -22,17 +34,21 @@ func resolveWorkspaceAdapter(caps cmuxctl.Capabilities) (workspaceAdapter, error
 	// v0.64.22 and method-compatible runtimes share the atomic create contract.
 	v := cmuxctl.Release{0, 64, 22}
 	return cmuxctl.Resolve(caps,
-		cmuxctl.Contract[workspaceAdapter]{Min: v, Max: v, Methods: requiredWorkspaceGroupMethods, Adapter: groupedAdapter{}},
-		cmuxctl.Contract[workspaceAdapter]{Methods: requiredWorkspaceGroupMethods, Adapter: groupedAdapter{}})
+		cmuxctl.Contract[workspaceAdapter]{Min: v, Max: v, Methods: requiredWorkspaceGroupMethods, Adapter: groupedAdapter{retryCreate: true}},
+		cmuxctl.Contract[workspaceAdapter]{Methods: requiredWorkspaceGroupMethods, Adapter: groupedAdapter{retryCreate: strings.TrimSpace(caps.RuntimeVersion) == ""}})
 }
 
-func (groupedAdapter) create(ctx context.Context, client Client, target OpenTarget, cmuxTitle string, group *cmuxmap.GroupMapping) (cmuxWorkspaceID, createdWorkspaceID, code, msg string) {
+func (a groupedAdapter) create(ctx context.Context, client Client, target OpenTarget, cmuxTitle string, group *cmuxmap.GroupMapping) (cmuxWorkspaceID, createdWorkspaceID, code, msg string) {
 	creator, ok := client.(workspaceOptionsClient)
 	if !ok {
 		return "", createdWorkspaceID, "cmux_create_failed", "atomic cmux workspace create is unavailable"
 	}
-	created, err := createWorkspaceWithIdempotencyRetry(ctx, creator, cmuxctl.WorkspaceCreateOptions{
-		OperationID:    newOperationID(),
+	operationID := target.OperationID
+	if operationID == "" {
+		operationID = newOperationID()
+	}
+	created, err := a.createAtomic(ctx, creator, cmuxctl.WorkspaceCreateOptions{
+		OperationID:    operationID,
 		Title:          cmuxTitle,
 		CWD:            target.WorkspacePath,
 		Focus:          false,

@@ -54,7 +54,10 @@ A dash means there is no such checkpoint. The right column contains facts for ob
 
 Pre-snapshot checkpoints run after safety checks and before the first destructive change.
 Record checkpoints run after the corresponding local mutation and before final success.
-For reopen, capture the archived source before moving it. Batch open keeps one mapping transaction and one metadata commit for the successful targets, with a distinct envelope per target. Opening resolves the destination
+For reopen, capture the archived source before moving it. Batch open passes an ordered opening envelope per validated target to one provider
+transaction. Pass only successful envelopes to the single metadata writer, without
+command text or provider output. Preserve each target's operation ID across checkpoints,
+the provider's grouped create request, and the completion event. Opening resolves the destination
 before Core advances work state. Only successful file writes trigger log, insight or task
 events. Task events describe local changes and do not request remote synchronization.
 

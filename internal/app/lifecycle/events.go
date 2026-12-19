@@ -51,9 +51,7 @@ type Target struct {
 }
 
 func NewTarget(root, id, before, after string) Target {
-	var b [16]byte
-	rand.Read(b[:])
-	return Target{OperationID: hex.EncodeToString(b[:]), Root: root, WorkspaceID: id, Before: before, After: after}
+	return Target{OperationID: NewOperationID(), Root: root, WorkspaceID: id, Before: before, After: after}
 }
 
 type Envelope struct {
@@ -139,4 +137,24 @@ func (h Hook[I, R]) Call(ctx context.Context, t Target, input I) (R, error) {
 		return zero, nil
 	}
 	return h.run(ctx, t.envelope(string(h.phase)), input)
+}
+
+// NewOperationID returns a UUID suitable for both lifecycle and provider retries.
+func NewOperationID() string {
+	var b [16]byte
+	rand.Read(b[:])
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	v := hex.EncodeToString(b[:])
+	return v[:8] + "-" + v[8:12] + "-" + v[12:16] + "-" + v[16:20] + "-" + v[20:]
+}
+
+// Checkpoint delivers a batch in request order without exposing private inputs
+// to the metadata writer or leaking provider mutations back into the use case.
+func Checkpoint(phase Phase, targets []Target) []Envelope {
+	events := make([]Envelope, len(targets))
+	for i, t := range targets {
+		events[i] = t.envelope(string(phase))
+	}
+	return events
 }

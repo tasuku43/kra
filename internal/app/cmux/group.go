@@ -2,8 +2,6 @@ package cmux
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/cmuxmap"
 	"github.com/tasuku43/kra/internal/infra/cmuxctl"
 )
@@ -185,10 +184,11 @@ func (s *Service) ensureRootGroup(
 	if err != nil {
 		return groupTransaction{}, "cmux_adapter_conflict", err.Error()
 	}
-	if _, legacy := adapter.(legacyAdapter); legacy {
+	grouped, ok := adapter.(groupedAdapter)
+	if !ok {
 		return groupTransaction{adapter: adapter, Warning: workspaceGroupCapabilityWarning(caps)}, "", ""
 	}
-	txn, code, msg := s.prepareGroup(ctx, root, client, mapping)
+	txn, code, msg := s.prepareGroup(ctx, root, client, mapping, grouped)
 	if !txn.Enabled {
 		adapter = legacyAdapter{}
 	}
@@ -196,7 +196,7 @@ func (s *Service) ensureRootGroup(
 	return txn, code, msg
 }
 
-func (s *Service) prepareGroup(ctx context.Context, root string, client Client, mapping *cmuxmap.File) (groupTransaction, string, string) {
+func (s *Service) prepareGroup(ctx context.Context, root string, client Client, mapping *cmuxmap.File, adapter groupedAdapter) (groupTransaction, string, string) {
 	groups, ok := client.(workspaceGroupClient)
 	if !ok {
 		return groupTransaction{Warning: "cmux Workspace Group integration skipped; adapter unavailable"}, "", ""
@@ -226,7 +226,7 @@ func (s *Service) prepareGroup(ctx context.Context, root string, client Client, 
 		if err == nil {
 			recordScannedWindow(window, list)
 			if live, found := findWorkspaceGroup(list.Groups, mapped.CMUXGroupID); found {
-				return s.reconcileLiveRootGroup(ctx, root, client, groups, creator, mapping, list, live, mapped, name)
+				return s.reconcileLiveRootGroup(ctx, root, client, groups, creator, adapter, mapping, list, live, mapped, name)
 			}
 		} else if ambientListed {
 			return groupTransaction{}, "cmux_group_list_failed", fmt.Sprintf("list cmux workspace groups: %v", err)
@@ -239,7 +239,7 @@ func (s *Service) prepareGroup(ctx context.Context, root string, client Client, 
 			}
 			recordScannedWindow("", list)
 			if live, found := findWorkspaceGroup(list.Groups, mapped.CMUXGroupID); found {
-				return s.reconcileLiveRootGroup(ctx, root, client, groups, creator, mapping, list, live, mapped, name)
+				return s.reconcileLiveRootGroup(ctx, root, client, groups, creator, adapter, mapping, list, live, mapped, name)
 			}
 		}
 
@@ -268,7 +268,7 @@ func (s *Service) prepareGroup(ctx context.Context, root string, client Client, 
 			}
 			recordScannedWindow(windowID, candidateList)
 			if live, found := findWorkspaceGroup(candidateList.Groups, mapped.CMUXGroupID); found {
-				return s.reconcileLiveRootGroup(ctx, root, client, groups, creator, mapping, candidateList, live, mapped, name)
+				return s.reconcileLiveRootGroup(ctx, root, client, groups, creator, adapter, mapping, candidateList, live, mapped, name)
 			}
 		}
 	}
@@ -425,6 +425,7 @@ func (s *Service) reconcileLiveRootGroup(
 	client Client,
 	groups workspaceGroupClient,
 	creator workspaceOptionsClient,
+	adapter groupedAdapter,
 	mapping *cmuxmap.File,
 	list cmuxctl.WorkspaceGroupList,
 	live cmuxctl.WorkspaceGroup,
@@ -452,7 +453,7 @@ func (s *Service) reconcileLiveRootGroup(
 		if name == "" {
 			name = defaultName
 		}
-		created, err := createWorkspaceWithIdempotencyRetry(ctx, creator, cmuxctl.WorkspaceCreateOptions{
+		created, err := adapter.createAtomic(ctx, creator, cmuxctl.WorkspaceCreateOptions{
 			OperationID:    newOperationID(),
 			Title:          name,
 			CWD:            root,
@@ -798,14 +799,4 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func newOperationID() string {
-	var raw [16]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		seed := fmt.Sprintf("%032x", uint64(time.Now().UnixNano()))
-		return seed[0:8] + "-" + seed[8:12] + "-4" + seed[13:16] + "-8" + seed[17:20] + "-" + seed[20:32]
-	}
-	raw[6] = (raw[6] & 0x0f) | 0x40
-	raw[8] = (raw[8] & 0x3f) | 0x80
-	encoded := hex.EncodeToString(raw[:])
-	return encoded[0:8] + "-" + encoded[8:12] + "-" + encoded[12:16] + "-" + encoded[16:20] + "-" + encoded[20:32]
-}
+func newOperationID() string { return lifecycle.NewOperationID() }

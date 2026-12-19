@@ -1782,3 +1782,31 @@ func assertNoGroupTestMutation(t *testing.T, client *groupTestClient) {
 			len(client.createGroupCalls), len(client.createWorkspaceCalls), client.addCalls, client.removeCalls, client.setAnchorCalls, client.ungroupCalls, client.focusCalls, client.closed)
 	}
 }
+
+func TestRuntimeReleasePinsCreateGuarantee(t *testing.T) {
+	for _, tc := range []struct {
+		version  string
+		attempts int
+	}{{"v0.64.22", 2}, {"", 2}, {"0.65.0", 1}, {"unknown", 1}} {
+		t.Run(tc.version, func(t *testing.T) {
+			caps := workspaceGroupTestCapabilities()
+			caps.RuntimeVersion = tc.version
+			a, err := resolveWorkspaceAdapter(caps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			client := newGroupTestClient()
+			client.createWorkspaceErrs = []error{context.DeadlineExceeded, context.DeadlineExceeded}
+			id := newOperationID()
+			_, _, code, _ := a.create(context.Background(), client, OpenTarget{OperationID: id}, "title", &cmuxmap.GroupMapping{})
+			if code == "" || len(client.createWorkspaceCalls) != tc.attempts {
+				t.Fatalf("%s: %d attempts", code, len(client.createWorkspaceCalls))
+			}
+			for _, call := range client.createWorkspaceCalls {
+				if call.OperationID != id {
+					t.Fatal(call)
+				}
+			}
+		})
+	}
+}

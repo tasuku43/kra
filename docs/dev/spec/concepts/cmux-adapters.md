@@ -59,6 +59,12 @@ Core hook / explicit capability request
 | cmux v0.64.22 with unadvertised Todo list | Preserve the [read-only list probe and pre-write checks](cmux-todo-reconcile.md). Never infer Todo support from groups |
 | Missing Markdown capability | Fail explicit [document open](../commands/ws/doc/open.md) without disabling workspace open |
 
+For grouped child creation and anchor repair, v0.64.22 supports one retry with the
+same operation ID. Preserve the existing group contract for method-only capability
+responses that omit runtime version. A reported but unrecognized release gets a
+single attempt until its idempotency guarantee is verified. Notify the caller of
+uncertain results with the operation ID. Never retry through the legacy adapter.
+
 These cases describe compatibility evidence, not guessed release cutoffs. Require fixtures
 for each declared release boundary, overlapping matches, unknown/missing versions,
 partial capabilities and a lost create response. Run the same behavioral suite against
