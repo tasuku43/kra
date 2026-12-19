@@ -1,6 +1,6 @@
 ---
 title: "Version-specific cmux adapters"
-status: proposed
+status: implemented
 ---
 
 # Version-specific cmux adapters

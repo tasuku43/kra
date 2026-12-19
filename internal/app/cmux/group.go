@@ -141,6 +141,7 @@ func workspaceCreateRetryableError(err error) bool {
 }
 
 type groupTransaction struct {
+	adapter               workspaceAdapter
 	Enabled               bool
 	Changed               bool
 	Warning               string
@@ -180,9 +181,22 @@ func (s *Service) ensureRootGroup(
 	caps cmuxctl.Capabilities,
 	mapping *cmuxmap.File,
 ) (groupTransaction, string, string) {
-	if !supportsWorkspaceGroups(caps) {
-		return groupTransaction{Warning: workspaceGroupCapabilityWarning(caps)}, "", ""
+	adapter, err := resolveWorkspaceAdapter(caps)
+	if err != nil {
+		return groupTransaction{}, "cmux_adapter_conflict", err.Error()
 	}
+	if _, legacy := adapter.(legacyAdapter); legacy {
+		return groupTransaction{adapter: adapter, Warning: workspaceGroupCapabilityWarning(caps)}, "", ""
+	}
+	txn, code, msg := s.prepareGroup(ctx, root, client, mapping)
+	if !txn.Enabled {
+		adapter = legacyAdapter{}
+	}
+	txn.adapter = adapter
+	return txn, code, msg
+}
+
+func (s *Service) prepareGroup(ctx context.Context, root string, client Client, mapping *cmuxmap.File) (groupTransaction, string, string) {
 	groups, ok := client.(workspaceGroupClient)
 	if !ok {
 		return groupTransaction{Warning: "cmux Workspace Group integration skipped; adapter unavailable"}, "", ""

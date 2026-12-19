@@ -21,7 +21,7 @@ internal until every affected path honors them.
   - Depends: none
   - Serial: yes
 
-- [ ] EVENT-002: Version-specific cmux adapters
+- [x] EVENT-002: Version-specific cmux adapters
   - What: Separate runtime selection and wire contracts from shared mapping policy.
     Port grouped and legacy open, Todo, Markdown, log and cleanup operations behind
     typed interfaces. Keep existing entrypoints working during extraction.

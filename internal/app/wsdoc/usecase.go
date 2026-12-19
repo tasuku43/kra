@@ -92,19 +92,9 @@ func (s *Service) Open(ctx context.Context, req OpenRequest) (OpenResult, string
 	if err != nil {
 		return OpenResult{}, "cmux_capability_missing", fmt.Sprintf("read cmux capabilities: %v", err)
 	}
-	for _, method := range []string{
-		"markdown.open",
-		"pane.create",
-		"pane.list",
-		"pane.surfaces",
-		"surface.move",
-		"surface.close",
-	} {
-		if _, ok := caps.Methods[method]; !ok {
-			return OpenResult{}, "cmux_capability_missing", fmt.Sprintf("cmux capability missing: %s", method)
-		}
+	if err := caps.Require("markdown.open", "pane.create", "pane.list", "pane.surfaces", "surface.move", "surface.close"); err != nil {
+		return OpenResult{}, "cmux_capability_missing", err.Error()
 	}
-
 	mapping, err := s.NewMappingStore(req.Root).Load()
 	if err != nil {
 		return OpenResult{}, "state_write_failed", fmt.Sprintf("load cmux mapping: %v", err)

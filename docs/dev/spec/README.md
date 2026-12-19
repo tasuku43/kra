@@ -41,7 +41,7 @@ Implementation should reference these specs. When behavior changes, update the s
   - [kra as a personal archive of work](concepts/kra.md) (proposed)
   - [Lifecycle events and hooks](concepts/lifecycle-events.md)
   - [Integration adapters and selection](concepts/adapters.md) (proposed)
-  - [Version-specific cmux adapters](concepts/cmux-adapters.md) (proposed)
+  - [Version-specific cmux adapters](concepts/cmux-adapters.md)
   - `concepts/layout.md`: KRA_ROOT layout and Git tracking policy
   - `concepts/state-store.md`: Optional/rebuildable root index and registry
   - `concepts/config.md`: Global/root user config model and precedence

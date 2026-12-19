@@ -117,7 +117,15 @@ func (c *CMUXTodoClient) CheckCapabilities(ctx context.Context, workspaceID stri
 	if err != nil {
 		return fmt.Errorf("read cmux Todo capabilities: %w", err)
 	}
-	if caps.Supports("workspace.todo.list") {
+	// Under-advertised Todo needs a read-only probe, independent of the open adapter.
+	v := cmuxctl.Release{0, 64, 22}
+	probe, err := cmuxctl.Resolve(caps,
+		cmuxctl.Contract[bool]{Min: v, Max: v, Adapter: !caps.Supports("workspace.todo.list")},
+		cmuxctl.Contract[bool]{Adapter: !caps.Supports("workspace.todo.list")})
+	if err != nil {
+		return err
+	}
+	if !probe {
 		return nil
 	}
 	list, err := inner.ListTodos(ctx, workspaceID)

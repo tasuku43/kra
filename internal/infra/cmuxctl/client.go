@@ -30,7 +30,8 @@ type Client struct {
 }
 
 type Capabilities struct {
-	Methods map[string]struct{}
+	RuntimeVersion string
+	Methods        map[string]struct{}
 }
 
 // Supports reports whether capabilities explicitly advertise method. Some
@@ -210,7 +211,8 @@ func NewClient() *Client {
 
 func (c *Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	var payload struct {
-		Methods []string `json:"methods"`
+		RuntimeVersion string   `json:"runtime_version"`
+		Methods        []string `json:"methods"`
 	}
 	if err := c.runJSON(ctx, &payload, "capabilities"); err != nil {
 		return Capabilities{}, err
@@ -219,7 +221,7 @@ func (c *Client) Capabilities(ctx context.Context) (Capabilities, error) {
 	for _, m := range payload.Methods {
 		methods[strings.TrimSpace(m)] = struct{}{}
 	}
-	return Capabilities{Methods: methods}, nil
+	return Capabilities{Methods: methods, RuntimeVersion: payload.RuntimeVersion}, nil
 }
 
 func (c *Client) Identify(ctx context.Context, workspace string, surface string) (map[string]any, error) {

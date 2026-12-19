@@ -83,6 +83,7 @@ type OpenResult struct {
 }
 
 type openOptions struct {
+	Adapter         workspaceAdapter
 	SelectWorkspace bool
 	Command         string
 	Group           *cmuxmap.GroupMapping
@@ -160,7 +161,7 @@ func (s *Service) openSequential(ctx context.Context, client Client, targets []O
 	}
 	var mapMu sync.Mutex
 	for _, target := range targets {
-		item, code, msg := s.openOne(ctx, client, target, mapping, &mapMu, openOptions{Command: command, Group: groupMappingForOpen(groupTxn), GroupAnchorNew: groupTxn.CreatedAnchorID != ""})
+		item, code, msg := s.openOne(ctx, client, target, mapping, &mapMu, openOptions{Adapter: groupTxn.adapter, Command: command, Group: groupMappingForOpen(groupTxn), GroupAnchorNew: groupTxn.CreatedAnchorID != ""})
 		if code != "" {
 			res.Failures = append(res.Failures, OpenFailure{WorkspaceID: target.WorkspaceID, Code: code, Message: msg})
 			return res
@@ -194,7 +195,7 @@ func (s *Service) openConcurrent(ctx context.Context, targets []OpenTarget, conc
 			defer wg.Done()
 			client := s.NewClient()
 			for job := range jobs {
-				item, code, msg := s.openOne(ctx, client, job.target, mapping, &mapMu, openOptions{Command: command, Group: groupMappingForOpen(groupTxn), GroupAnchorNew: groupTxn.CreatedAnchorID != ""})
+				item, code, msg := s.openOne(ctx, client, job.target, mapping, &mapMu, openOptions{Adapter: groupTxn.adapter, Command: command, Group: groupMappingForOpen(groupTxn), GroupAnchorNew: groupTxn.CreatedAnchorID != ""})
 				if code != "" {
 					out <- outItem{
 						index: job.index,
@@ -272,9 +273,9 @@ func (s *Service) EnsureWorkspace(ctx context.Context, root string, target OpenT
 	}
 	var mapMu sync.Mutex
 	item, code, msg := s.openOne(ctx, client, target, &mapping, &mapMu, openOptions{
-		SelectWorkspace: selectWorkspace,
-		Group:           groupMappingForOpen(groupTxn),
-		GroupAnchorNew:  groupTxn.CreatedAnchorID != "",
+		Adapter: groupTxn.adapter, SelectWorkspace: selectWorkspace,
+		Group:          groupMappingForOpen(groupTxn),
+		GroupAnchorNew: groupTxn.CreatedAnchorID != "",
 	})
 	if code != "" {
 		if groupTxn.Changed {
@@ -429,45 +430,10 @@ func (s *Service) openOne(ctx context.Context, client Client, target OpenTarget,
 	if err != nil {
 		return OpenResultItem{}, "cmux_rename_failed", fmt.Sprintf("format cmux workspace title: %v", err)
 	}
-	cmuxWorkspaceID := ""
-	if opts.Group != nil {
-		creator, ok := client.(workspaceOptionsClient)
-		if !ok {
-			return OpenResultItem{}, "cmux_create_failed", "atomic cmux workspace create is unavailable"
-		}
-		created, err := createWorkspaceWithIdempotencyRetry(ctx, creator, cmuxctl.WorkspaceCreateOptions{
-			OperationID:    newOperationID(),
-			Title:          cmuxTitle,
-			CWD:            target.WorkspacePath,
-			Focus:          false,
-			WindowID:       opts.Group.CMUXWindowID,
-			GroupID:        opts.Group.CMUXGroupID,
-			GroupPlacement: "end",
-		})
-		if err != nil {
-			return OpenResultItem{}, "cmux_create_failed", fmt.Sprintf("create grouped cmux workspace: %v", err)
-		}
-		createdWorkspaceID = chooseWorkspaceCreateHandle(created)
-		cmuxWorkspaceID = strings.TrimSpace(created.WorkspaceID)
-		if cmuxWorkspaceID == "" {
-			return OpenResultItem{}, "cmux_create_failed", "create grouped cmux workspace: response omitted stable workspace id"
-		}
-		if !workspaceCreateResultMatchesGroup(created, opts.Group.CMUXGroupID) {
-			returnedGroup := firstNonEmpty(created.GroupID, created.GroupRef, "<empty>")
-			return OpenResultItem{}, "cmux_group_setup_failed", fmt.Sprintf("created cmux workspace joined unexpected group %s (wanted %s)", returnedGroup, opts.Group.CMUXGroupID)
-		}
-		if created.WindowID != "" && opts.Group.CMUXWindowID != "" && strings.TrimSpace(created.WindowID) != strings.TrimSpace(opts.Group.CMUXWindowID) {
-			return OpenResultItem{}, "cmux_group_setup_failed", fmt.Sprintf("created cmux workspace joined unexpected window %s (wanted %s)", created.WindowID, opts.Group.CMUXWindowID)
-		}
-	} else {
-		cmuxWorkspaceID, err = client.CreateWorkspaceWithCommand(ctx, workspaceCDCommand(target.WorkspacePath))
-		if err != nil {
-			return OpenResultItem{}, "cmux_create_failed", fmt.Sprintf("create cmux workspace: %v", err)
-		}
-		createdWorkspaceID = cmuxWorkspaceID
-		if err := client.RenameWorkspace(ctx, cmuxWorkspaceID, cmuxTitle); err != nil {
-			return OpenResultItem{}, "cmux_rename_failed", fmt.Sprintf("rename cmux workspace: %v", err)
-		}
+	var cmuxWorkspaceID string
+	cmuxWorkspaceID, createdWorkspaceID, code, msg = opts.Adapter.create(ctx, client, target, cmuxTitle, opts.Group)
+	if code != "" {
+		return OpenResultItem{}, code, msg
 	}
 	item = OpenResultItem{
 		WorkspaceID:     target.WorkspaceID,
