@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 )
 
 const (
@@ -16,6 +18,7 @@ const (
 )
 
 type CLI struct {
+	events  lifecycle.Bus
 	In      io.Reader
 	Out     io.Writer
 	Err     io.Writer

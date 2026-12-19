@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	appcmux "github.com/tasuku43/kra/internal/app/cmux"
+	appopen "github.com/tasuku43/kra/internal/app/open"
 	"github.com/tasuku43/kra/internal/infra/paths"
 )
 
@@ -176,21 +176,17 @@ func (c *CLI) runRootOpen(args []string) int {
 		return c.writeRootRuntimeError(outputFormat, "root.open", "not_found", fmt.Sprintf("resolve KRA_ROOT: %v", err))
 	}
 
-	target := appcmux.OpenTarget{
+	target := appopen.Target{
 		WorkspaceID:   rootCMUXMappingID,
 		WorkspacePath: root,
 		Title:         "KRA_ROOT",
 	}
-	svc := appcmux.NewService(func() appcmux.Client {
-		return wsOpenClientAdapter{inner: newCMUXOpenClient()}
-	}, newCMUXMapStore)
-	svc.Debugf = c.debugf
-	openResult, code, msg := svc.Open(context.Background(), root, []appcmux.OpenTarget{target}, 1, false, "")
-	if code != "" {
-		if code == "cmux_capability_missing" {
-			return c.writeRootOpenCDFallback(outputFormat, root, msg)
-		}
-		return c.writeRootRuntimeError(outputFormat, "root.open", code, msg)
+	openResult := c.openService().Run(context.Background(), appopen.Request{Root: root, Targets: []appopen.Target{target}, Concurrency: 1, RootOnly: true})
+	if openResult.Code != "" {
+		return c.writeRootRuntimeError(outputFormat, "root.open", openResult.Code, openResult.Message)
+	}
+	if openResult.Fallback != "" {
+		return c.writeRootOpenCDFallback(outputFormat, root, openResult.Fallback)
 	}
 	if len(openResult.Results) != 1 {
 		return c.writeRootRuntimeError(outputFormat, "root.open", "internal_error", "unexpected open result")
@@ -204,9 +200,9 @@ func (c *CLI) runRootOpen(args []string) int {
 			Result: map[string]any{
 				"root":              root,
 				"mode":              "cmux",
-				"cmux_workspace_id": item.CMUXWorkspaceID,
+				"cmux_workspace_id": item.RuntimeID,
 				"reused_existing":   item.ReusedExisting,
-				"group_warning":     openResult.GroupWarning,
+				"group_warning":     item.GroupWarning,
 			},
 		})
 		return exitOK
@@ -217,10 +213,10 @@ func (c *CLI) runRootOpen(args []string) int {
 		useColor,
 		styleSuccess("Opened 1 / 1", useColor),
 		fmt.Sprintf("%s %s", styleSuccess("✔", useColor), root),
-		styleMuted(fmt.Sprintf("cmux_workspace_id: %s", item.CMUXWorkspaceID), useColor),
+		styleMuted(fmt.Sprintf("cmux_workspace_id: %s", item.RuntimeID), useColor),
 	)
-	if strings.TrimSpace(openResult.GroupWarning) != "" {
-		fmt.Fprintf(c.Err, "root open: %s\n", openResult.GroupWarning)
+	if strings.TrimSpace(item.GroupWarning) != "" {
+		fmt.Fprintf(c.Err, "root open: %s\n", item.GroupWarning)
 	}
 	return exitOK
 }
@@ -230,9 +226,7 @@ func (c *CLI) writeRootOpenCDFallback(format string, root string, reason string)
 	if trimmedReason == "" {
 		trimmedReason = "workspace runtime is not available"
 	}
-	if err := emitShellActionCD(root); err != nil {
-		return c.writeRootRuntimeError(format, "root.open", "internal_error", fmt.Sprintf("write shell action: %v", err))
-	}
+
 	if format == "json" {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:     true,

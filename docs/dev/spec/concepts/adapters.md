@@ -1,6 +1,7 @@
 ---
 title: "Integration adapters and selection"
-status: proposed
+status: implemented
+pending: [EVENT-004, EVENT-006, EVENT-007]
 ---
 
 # Integration adapters and selection

@@ -68,3 +68,6 @@ Provide root-level helpers around the conceptual `KRA_ROOT`.
 - invalid arguments: `exitUsage` (json code: `invalid_argument`)
 - root resolution failure: `exitErr` (json code: `not_found` or `internal_error`)
 - cmux open failure: `exitErr` with mapped error code
+
+Root open shares the registered opener with workspace open. Without an opener use
+the root directory fallback and never mutate workspace work state.

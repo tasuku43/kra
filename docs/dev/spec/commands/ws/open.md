@@ -104,3 +104,10 @@ Open cmux workspace(s) from workspace action entrypoint and notify the user from
 
 - Parent shell cwd mutation still follows action-file protocol.
 - Workspace-level command shape is `kra ws open ...`.
+
+## Lifecycle integration
+
+Use the [opening hook](../../concepts/lifecycle-events.md) for the resolved batch.
+No opener uses the same directory fallback as a missing runtime, with an explicit
+skipped-command diagnostic when requested. Publish only successful targets after
+work-state persistence and any required metadata commit.

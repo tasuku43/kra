@@ -32,7 +32,7 @@ internal until every affected path honors them.
   - Depends: EVENT-001
   - Serial: yes
 
-- [ ] EVENT-003: Tool-independent open flow
+- [x] EVENT-003: Tool-independent open flow
   - What: Route workspace open through the opening checkpoint and completion event.
     Keep selection, shell fallback and work-state transitions in Core. Bridge the
     existing opener until EVENT-006. Use the same opener port for root open.

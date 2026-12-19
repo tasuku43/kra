@@ -11,6 +11,7 @@ import (
 	"time"
 
 	appcmux "github.com/tasuku43/kra/internal/app/cmux"
+	appopen "github.com/tasuku43/kra/internal/app/open"
 	"github.com/tasuku43/kra/internal/cmuxmap"
 	"github.com/tasuku43/kra/internal/infra/cmuxctl"
 	"github.com/tasuku43/kra/internal/infra/paths"
@@ -207,7 +208,7 @@ func (c *CLI) runWSOpenRuntime(args []string) int {
 		concurrency = defaultWSOpenConcurrency(len(targetIDs))
 	}
 
-	targets := make([]appcmux.OpenTarget, 0, len(targetIDs))
+	targets := make([]appopen.Target, 0, len(targetIDs))
 	preFailures := make([]wsOpenFailure, 0)
 	for _, id := range targetIDs {
 		target, code, msg := resolveWSOpenTarget(root, id)
@@ -228,72 +229,17 @@ func (c *CLI) runWSOpenRuntime(args []string) int {
 		return c.writeWSOpenResult(outputFormat, multi, nil, preFailures)
 	}
 
-	svc := appcmux.NewService(func() appcmux.Client {
-		return wsOpenClientAdapter{inner: newCMUXOpenClient()}
-	}, newCMUXMapStore)
-	svc.Debugf = c.debugf
-	openResult, code, msg := svc.Open(context.Background(), root, targets, concurrency, multi, openCommand)
-	if code != "" {
-		if code == "cmux_capability_missing" {
-			return c.writeWSOpenCDFallback(root, outputFormat, workspaceHint, targets, multi, msg)
-		}
-		return c.writeWSOpenError(outputFormat, code, workspaceHint, msg, exitError)
+	out := c.openService().Run(context.Background(), appopen.Request{Root: root, Targets: targets, Concurrency: concurrency, Multi: multi, Command: openCommand})
+	if out.Code != "" {
+		return c.writeWSOpenError(outputFormat, out.Code, workspaceHint, out.Message, exitError)
 	}
-	results := make([]wsOpenResult, 0, len(openResult.Results))
-	for _, r := range openResult.Results {
-		results = append(results, wsOpenResult{
-			WorkspaceID:     r.WorkspaceID,
-			WorkspacePath:   r.WorkspacePath,
-			CMUXWorkspaceID: r.CMUXWorkspaceID,
-			Ordinal:         r.Ordinal,
-			Title:           r.Title,
-			ReusedExisting:  r.ReusedExisting,
-			Command:         r.Command,
-			CommandExecuted: r.CommandExecuted,
-			GroupWarning:    openResult.GroupWarning,
-		})
+	if out.Fallback != "" {
+		return c.writeWSOpenCDFallback(outputFormat, targets[0], out.Fallback)
 	}
-	if err := markWSOpenResultsInProgress(root, results, time.Now().Unix()); err != nil {
-		return c.writeWSOpenError(outputFormat, "workspace_state_update_failed", workspaceHint, fmt.Sprintf("advance workspace work_state: %v", err), exitError)
-	}
-	if _, err := commitWSOpenMetadata(context.Background(), root, results); err != nil {
-		return c.writeWSOpenError(outputFormat, "workspace_state_commit_failed", workspaceHint, fmt.Sprintf("commit workspace open state: %v", err), exitError)
-	}
-	failures := make([]wsOpenFailure, 0, len(openResult.Failures))
-	for _, f := range openResult.Failures {
-		failures = append(failures, wsOpenFailure{
-			WorkspaceID: f.WorkspaceID,
-			Code:        f.Code,
-			Message:     f.Message,
-		})
-	}
-	failures = append(failures, preFailures...)
-	return c.writeWSOpenResult(outputFormat, multi, results, failures)
+	return c.writeWSOpenResult(outputFormat, multi, out.Results, append(out.Failures, preFailures...))
 }
 
-func (c *CLI) writeWSOpenCDFallback(root string, format string, workspaceHint string, targets []appcmux.OpenTarget, multi bool, reason string) int {
-	trimmedReason := strings.TrimSpace(reason)
-	if trimmedReason == "" {
-		trimmedReason = "workspace runtime is not available"
-	}
-	if len(targets) != 1 {
-		message := fmt.Sprintf("%s; directory fallback supports a single target only", trimmedReason)
-		return c.writeWSOpenError(format, "cmux_capability_missing", workspaceHint, message, exitError)
-	}
-	target := targets[0]
-	if err := emitShellActionCD(target.WorkspacePath); err != nil {
-		return c.writeWSOpenError(format, "internal_error", target.WorkspaceID, fmt.Sprintf("write shell action: %v", err), exitError)
-	}
-	if err := markWorkspaceInProgress(root, target.WorkspaceID, time.Now().Unix()); err != nil {
-		return c.writeWSOpenError(format, "workspace_state_update_failed", target.WorkspaceID, fmt.Sprintf("advance workspace work_state: %v", err), exitError)
-	}
-	if _, err := commitWSOpenMetadata(context.Background(), root, []wsOpenResult{{
-		WorkspaceID:   target.WorkspaceID,
-		WorkspacePath: target.WorkspacePath,
-	}}); err != nil {
-		return c.writeWSOpenError(format, "workspace_state_commit_failed", target.WorkspaceID, fmt.Sprintf("commit workspace open state: %v", err), exitError)
-	}
-
+func (c *CLI) writeWSOpenCDFallback(format string, target appopen.Target, trimmedReason string) int {
 	if format == "json" {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          true,
@@ -356,35 +302,20 @@ func commitWSOpenMetadata(ctx context.Context, root string, results []wsOpenResu
 	return commitKRAMetaChange(ctx, root, message, allowlist)
 }
 
-type wsOpenResult struct {
-	WorkspaceID     string
-	WorkspacePath   string
-	CMUXWorkspaceID string
-	Ordinal         int
-	Title           string
-	ReusedExisting  bool
-	Command         string
-	CommandExecuted bool
-	GroupWarning    string
-}
+type wsOpenResult = appopen.Item
+type wsOpenFailure = appopen.Failure
 
-type wsOpenFailure struct {
-	WorkspaceID string
-	Code        string
-	Message     string
-}
-
-func resolveWSOpenTarget(root string, workspaceID string) (appcmux.OpenTarget, string, string) {
+func resolveWSOpenTarget(root string, workspaceID string) (appopen.Target, string, string) {
 	wsPath := filepath.Join(root, "workspaces", workspaceID)
 	fi, err := os.Stat(wsPath)
 	if err != nil || !fi.IsDir() {
-		return appcmux.OpenTarget{}, "workspace_not_found", fmt.Sprintf("workspace not found: %s", workspaceID)
+		return appopen.Target{}, "workspace_not_found", fmt.Sprintf("workspace not found: %s", workspaceID)
 	}
 	title := ""
 	if meta, err := loadWorkspaceMetaFile(wsPath); err == nil {
 		title = strings.TrimSpace(meta.Workspace.Title)
 	}
-	return appcmux.OpenTarget{
+	return appopen.Target{
 		WorkspaceID:   workspaceID,
 		WorkspacePath: wsPath,
 		Title:         title,
@@ -402,7 +333,7 @@ func (c *CLI) writeWSOpenResult(format string, multi bool, results []wsOpenResul
 				Result: map[string]any{
 					"kra_workspace_id":   result.WorkspaceID,
 					"kra_workspace_path": result.WorkspacePath,
-					"cmux_workspace_id":  result.CMUXWorkspaceID,
+					"cmux_workspace_id":  result.RuntimeID,
 					"ordinal":            result.Ordinal,
 					"title":              result.Title,
 					"cwd_synced":         true,
@@ -419,7 +350,7 @@ func (c *CLI) writeWSOpenResult(format string, multi bool, results []wsOpenResul
 			successes = append(successes, map[string]any{
 				"kra_workspace_id":   result.WorkspaceID,
 				"kra_workspace_path": result.WorkspacePath,
-				"cmux_workspace_id":  result.CMUXWorkspaceID,
+				"cmux_workspace_id":  result.RuntimeID,
 				"ordinal":            result.Ordinal,
 				"title":              result.Title,
 				"cwd_synced":         true,
@@ -467,7 +398,7 @@ func (c *CLI) writeWSOpenResult(format string, multi bool, results []wsOpenResul
 			fmt.Sprintf("%s%s", uiIndent, styleSuccess("Opened 1 / 1", useColor)),
 			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("mode", useColor), map[bool]string{true: "reused", false: "created"}[result.ReusedExisting]),
 			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleAccent("kra", useColor), result.WorkspaceID),
-			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleAccent("runtime", useColor), result.CMUXWorkspaceID),
+			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleAccent("runtime", useColor), result.RuntimeID),
 			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("title", useColor), result.Title),
 			fmt.Sprintf("%s%s %s: %s", uiIndent, styleMuted("•", useColor), styleMuted("cwd", useColor), result.WorkspacePath),
 		}
@@ -489,7 +420,7 @@ func (c *CLI) writeWSOpenResult(format string, multi bool, results []wsOpenResul
 	}
 	sort.Slice(results, func(i, j int) bool { return results[i].WorkspaceID < results[j].WorkspaceID })
 	for _, result := range results {
-		body = append(body, fmt.Sprintf("%s%s %s => %s", uiIndent, styleSuccess("✔", useColor), result.WorkspaceID, result.CMUXWorkspaceID))
+		body = append(body, fmt.Sprintf("%s%s %s => %s", uiIndent, styleSuccess("✔", useColor), result.WorkspaceID, result.RuntimeID))
 		body = append(body, fmt.Sprintf("%s%s %s", uiIndent+uiIndent, styleMuted("mode:", useColor), map[bool]string{true: "reused", false: "created"}[result.ReusedExisting]))
 		body = append(body, fmt.Sprintf("%s%s %s", uiIndent+uiIndent, styleMuted("title:", useColor), result.Title))
 		body = append(body, fmt.Sprintf("%s%s %s", uiIndent+uiIndent, styleMuted("cwd:", useColor), result.WorkspacePath))
@@ -779,4 +710,35 @@ func (c *CLI) writeWSOpenError(format string, code string, workspaceID string, m
 		fmt.Fprintf(c.Err, "ws open: %s\n", message)
 	}
 	return exitCode
+}
+
+func (c *CLI) openService() appopen.Service {
+	return appopen.Service{Provider: c.openCMUX, ChangeDirectory: emitShellActionCD, Events: &c.events,
+		Advance: func(root string, items []appopen.Item) error {
+			return markWSOpenResultsInProgress(root, items, time.Now().Unix())
+		},
+		Record: commitWSOpenMetadata}
+}
+func (c *CLI) openCMUX(ctx context.Context, req appopen.Request) appopen.Result {
+	svc := appcmux.NewService(func() appcmux.Client { return wsOpenClientAdapter{inner: newCMUXOpenClient()} }, newCMUXMapStore)
+	svc.Debugf = c.debugf
+	targets := make([]appcmux.OpenTarget, len(req.Targets))
+	for i, t := range req.Targets {
+		targets[i] = appcmux.OpenTarget(t)
+	}
+	res, code, msg := svc.Open(ctx, req.Root, targets, req.Concurrency, req.Multi, req.Command)
+	if code == "cmux_capability_missing" {
+		if len(targets) == 1 {
+			return appopen.Result{Fallback: msg}
+		}
+		msg += "; directory fallback supports a single target only"
+	}
+	out := appopen.Result{Code: code, Message: msg}
+	for _, r := range res.Results {
+		out.Results = append(out.Results, appopen.Item{WorkspaceID: r.WorkspaceID, WorkspacePath: r.WorkspacePath, RuntimeID: r.CMUXWorkspaceID, Ordinal: r.Ordinal, Title: r.Title, ReusedExisting: r.ReusedExisting, Command: r.Command, CommandExecuted: r.CommandExecuted, GroupWarning: res.GroupWarning})
+	}
+	for _, f := range res.Failures {
+		out.Failures = append(out.Failures, appopen.Failure(f))
+	}
+	return out
 }
