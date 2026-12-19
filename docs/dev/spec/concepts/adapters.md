@@ -14,7 +14,7 @@ Tool-specific IDs, capabilities, retries, mappings and compensation stay inside 
 No adapter may edit canonical state behind the use case's back or invoke the originating
 CLI command recursively. Return results to the use case for persistence and output.
 
-## Proposed selection policy
+## Selection policy
 
 Use [config precedence](config.md) per field, preserving explicit false values.
 The following example disables both built-ins for workspace operations.

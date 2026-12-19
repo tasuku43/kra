@@ -1,6 +1,6 @@
 ---
 title: "kra as a personal archive of work"
-status: proposed
+status: implemented
 ---
 
 # kra as a personal archive of work

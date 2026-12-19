@@ -1,11 +1,15 @@
 # kra
 
-`kra` is a local CLI for ticket-driven development workflows on your filesystem.
-It creates an isolated workspace per task, attaches only the repositories you need as Git worktrees, and closes work safely into `archive/` when done.
-It is useful standalone for workspace lifecycle operations, and becomes more valuable with `cmux` by aligning ticket, `kra` workspace, and `cmux` workspace in a 1:1:1 operating model.
-The default workspace template starts with `notes/`, `artifacts/`, and `workspace.md`; you can extend it with your own files and directories.
-`<KRA_ROOT>` stores active/archived task workspaces and its root-local repo pool under
-`<KRA_ROOT>/.kra/repo-pool/`; `$KRA_HOME` (default: `~/.kra/`) stores global config and root context metadata.
+**A personal archive of your work.**
+
+Use `kra` to keep the context, decisions and results of each piece of work together.
+Start with a question, a ticket or a project. Add Git worktrees when you need code.
+When you finish, close the workspace to preserve your notes and artifacts in `archive/`.
+
+Months later, you or an agent can trace a decision back to its evidence. For a performance
+review or résumé, ask an agent to find examples in the archive, cite the relevant files
+and distinguish your contribution from the team's results. No terminal session or
+integration needs to be running to read the records.
 
 > [!TIP]
 > Looking for a more inventory-driven workspace tool?
@@ -18,30 +22,22 @@ The default workspace template starts with `notes/`, `artifacts/`, and `workspac
 ### Conceptual mapping
 
 ```text
-Ticket System     Filesystem (KRA_ROOT)       cmux
----------------   --------------------------   -----------------------
-PROJ-1234  --->   workspaces/PROJ-1234/ --->  workspace: PROJ-1234
-                  ├─ repos/
-                  │  (no repo attached)
-                  ├─ workspace.md
-                  ├─ notes/
-                  └─ artifacts/
-
-PROJ-1235  --->   workspaces/PROJ-1235/ --->  workspace: PROJ-1235
-                  ├─ repos/
-                  │  └─ backend/
-                  ├─ workspace.md
-                  ├─ notes/
-                  └─ artifacts/
-
-PROJ-1236  --->   workspaces/PROJ-1236/ --->  workspace: PROJ-1236
-                  ├─ repos/
-                  │  ├─ api/
-                  │  ├─ web/
-                  │  └─ infra/
-                  ├─ workspace.md
-                  ├─ notes/
-                  └─ artifacts/
+KRA_ROOT/
+├── workspaces/
+│   ├── research/                 # No repository required
+│   │   ├── workspace.md
+│   │   ├── notes/
+│   │   └── artifacts/
+│   └── PROJ-1234/
+│       ├── workspace.md
+│       ├── notes/
+│       ├── artifacts/
+│       └── repos/backend/        # Git worktree
+└── archive/
+    └── PROJ-1233/
+        ├── workspace.md
+        ├── notes/decision.md
+        └── artifacts/result.txt
 ```
 
 `<KRA_ROOT>` stores active/archived task workspaces and the root-local repo pool, while `$KRA_HOME`
@@ -57,8 +53,32 @@ PROJ-1236  --->   workspaces/PROJ-1236/ --->  workspace: PROJ-1236
 ```sh
 kra init
 kra ws create TASK-1234
-kra ws open --id TASK-1234 --command "claude"
+kra ws open --id TASK-1234
+kra ws log --id TASK-1234 "Compared the two rollout options"
 ```
+
+Record the choice and its rationale in `notes/`, put supporting evidence in `artifacts/`,
+then run `kra ws close --id TASK-1234`. Use `kra ws reopen --id TASK-1234` to resume.
+Closing preserves workspace files and removes attached worktrees after safety checks.
+Keep source changes in the attached repositories.
+
+## Optional integrations
+
+Existing roots keep cmux discovery and automatic workspace commits by default.
+Disable either independently in `<KRA_ROOT>/.kra/config.yaml` or `$KRA_HOME/config.yaml`.
+
+```yaml
+adapters:
+  cmux:
+    enabled: false
+  git:
+    auto_commit: false
+```
+
+With both disabled, single-target open uses the directory fallback and skips startup
+commands. Git worktree operations and safety checks remain available. Workspace evidence
+stays on disk. Arrange your own backups if you turn off snapshots.
+See the [configuration guide](docs/user/guides/CONFIG.md) for precedence and scope.
 
 When using `cmux`, `kra ws open` creates or reuses the corresponding `cmux` workspace and sends a cmux notification from that workspace. Use the notification action in cmux to jump to the workspace; `kra ws open` does not automatically steal focus. Pass `--command "<cmd>"` to send a startup command to the workspace terminal after it has opened in the workspace directory.
 In single-target open, if `cmux` capabilities are unavailable, `kra` falls back to directory-open behavior; with shell integration, it can also sync parent shell `cwd`.

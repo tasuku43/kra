@@ -27,6 +27,28 @@ Notes:
 - Root-local config is the right place for team/project defaults.
 - Global config is the right place for personal defaults shared across roots.
 
+## Workspace integrations
+
+```yaml
+adapters:
+  cmux:
+    enabled: false
+  git:
+    auto_commit: false
+```
+
+Both switches default to true. Set only the switch you want to change. Use unquoted
+booleans. A root-level value overrides the global value for that field.
+
+- Disabling cmux skips discovery, log mirroring and mapping cleanup. Open one workspace
+  or the root by directory. Multi-target open, cmux document viewing, Todo sync and
+  `--cmux-current` require the integration. Directory fallback never runs `--command`.
+- Disabling auto-commit skips automatic workspace snapshots. Existing `--commit` and
+  `--no-commit` flags take precedence. A repair uses the original close decision.
+  Git worktrees, root initialization, template and preset commits are independent.
+- When snapshots are enabled, unrelated staged paths stop the commit. They remain staged.
+  Check the working tree before retrying a command that already changed local files.
+
 ## Supported keys
 
 ```yaml

@@ -38,7 +38,7 @@ Implementation should reference these specs. When behavior changes, update the s
   - `core/CLI_GLOBALS.md`: root/global flag behavior (`--debug`, `--version`, help)
   - `core/COMPATIBILITY.md`: versioning and supported distribution/install policy
 - Concepts
-  - [kra as a personal archive of work](concepts/kra.md) (proposed)
+  - [kra as a personal archive of work](concepts/kra.md)
   - [Lifecycle events and hooks](concepts/lifecycle-events.md)
   - [Integration adapters and selection](concepts/adapters.md)
   - [Version-specific cmux adapters](concepts/cmux-adapters.md)

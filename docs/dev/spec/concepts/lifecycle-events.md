@@ -5,8 +5,7 @@ status: implemented
 
 # Workspace lifecycle events and hooks
 
-This is the target contract for in-process delivery. Existing command specs describe
-shipped behavior until each [migration](../../backlog/EVENT.md) lands.
+This contract describes in-process delivery. See the [implementation backlog](../../backlog/EVENT.md) for the migration history.
 
 ## Dispatch
 

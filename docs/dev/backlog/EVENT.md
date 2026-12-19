@@ -91,7 +91,7 @@ internal until every affected path honors them.
   - Depends: EVENT-006
   - Serial: yes
 
-- [ ] EVENT-008: Verify the work archive independently of adapters
+- [x] EVENT-008: Verify the work archive independently of adapters
   - What: Add end-to-end archive fixtures and update README, conceptual mapping and
     quickstart to lead with accumulated evidence and show optional tool integrations.
   - Verify: with zero subscribers, create notes-only and repo-backed workspaces,
