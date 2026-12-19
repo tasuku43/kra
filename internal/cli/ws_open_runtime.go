@@ -713,7 +713,7 @@ func (c *CLI) writeWSOpenError(format string, code string, workspaceID string, m
 }
 
 func (c *CLI) openService() appopen.Service {
-	return appopen.Service{Provider: c.openCMUX, ChangeDirectory: emitShellActionCD, Events: &c.events,
+	return appopen.Service{Provider: c.tools.open, ChangeDirectory: emitShellActionCD, Events: &c.events,
 		Advance: func(root string, items []appopen.Item) error {
 			return markWSOpenResultsInProgress(root, items, time.Now().Unix())
 		},

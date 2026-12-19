@@ -56,3 +56,7 @@ Manage root-level inbox and cross-workspace tasks stored in `<KRA_ROOT>/workspac
 - invalid arguments: `exitUsage` with JSON code `invalid_argument`
 - root resolution failure: `exitError` with JSON code `not_found`
 - invalid task contract: fail closed with JSON code `conflict`
+
+## Adapter availability
+
+Explicit cmux operations require a configured capability. When disabled, fail before calling cmux or accessing its mappings. Local commands remain available.

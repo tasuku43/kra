@@ -32,3 +32,11 @@ var newWSDocService = func() *appwsdoc.Service {
 		},
 	)
 }
+
+type cmuxCloseClient = appcmux.CloseClient
+
+var newCMUXCloseClient = func() cmuxCloseClient { return cmuxctl.NewClient() }
+
+func closeMappedCMUXWorkspacesBestEffort(ctx context.Context, root, id string, debugf func(string, ...any)) {
+	appcmux.CloseMapped(ctx, newCMUXCloseClient, root, id, debugf)
+}

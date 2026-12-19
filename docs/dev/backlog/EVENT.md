@@ -68,7 +68,7 @@ internal until every affected path honors them.
   - Depends: EVENT-004
   - Serial: yes
 
-- [ ] EVENT-006: Bind cmux once through the integration layer
+- [x] EVENT-006: Bind cmux once through the integration layer
   - What: Connect the version resolver to workspace and root open and explicit document
     and Todo ports. Provide close and log handlers for registration in EVENT-007.
     Remove tool-specific decisions from the migrated use cases.

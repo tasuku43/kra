@@ -990,7 +990,10 @@ func (c *CLI) resolveWSTaskTarget(
 		target.workspaceID = resolved.ID
 		target.scope = resolved.Status
 	case opts.useCMUXCurrent:
-		resolved, err := resolveWSTaskTargetFromCMUXCurrent(root)
+		if c.tools.current == nil {
+			return wsTaskTarget{}, "", "", c.writeWSTaskRuntimeError(format, "ws.task."+action, "", fmt.Errorf("cmux current workspace unavailable"))
+		}
+		resolved, err := c.tools.current(root)
 		if err != nil {
 			return wsTaskTarget{}, "", "", c.writeWSTaskRuntimeError(format, "ws.task."+action, "", err)
 		}

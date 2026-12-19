@@ -117,3 +117,7 @@ Open one Markdown document for a workspace in the `cmux` Markdown viewer while k
   - required `cmux` method missing
 - `cmux_stage_workspace_failed`
   - root staging workspace could not be ensured or inspected
+
+## Adapter availability
+
+Explicit cmux operations require a configured capability. When disabled, fail before calling cmux or accessing its mappings. Local commands remain available.

@@ -45,9 +45,9 @@ func (c *CLI) runWSTaskSync(args []string) int {
 		return exitUsage
 	}
 
-	reconciler := newCMUXTodoReconciler()
+	reconciler := c.tools.todoReconciler()
 	if reconciler == nil {
-		return c.writeCMUXTodoSyncFatal(opts.format, "ws.task.sync", "", fmt.Errorf("cmux Todo reconciler is not initialized"))
+		return c.writeCMUXTodoSyncFatal(opts.format, "ws.task.sync", "", fmt.Errorf("cmux Todo integration unavailable"))
 	}
 	if opts.target.useAll {
 		root, code := c.resolveRootForRootCommand(opts.format, "ws.task.sync")
@@ -121,9 +121,9 @@ func (c *CLI) runTaskSync(args []string) int {
 	if code != exitOK {
 		return code
 	}
-	reconciler := newCMUXTodoReconciler()
+	reconciler := c.tools.todoReconciler()
 	if reconciler == nil {
-		return c.writeCMUXTodoSyncFatal(opts.format, "task.sync", "", fmt.Errorf("cmux Todo reconciler is not initialized"))
+		return c.writeCMUXTodoSyncFatal(opts.format, "task.sync", "", fmt.Errorf("cmux Todo integration unavailable"))
 	}
 	outcome := reconcileCMUXTodo(
 		context.Background(),

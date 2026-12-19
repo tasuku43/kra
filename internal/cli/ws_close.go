@@ -17,7 +17,7 @@ import (
 	"github.com/tasuku43/kra/internal/config"
 	"github.com/tasuku43/kra/internal/core/repospec"
 	"github.com/tasuku43/kra/internal/core/workspacerisk"
-	"github.com/tasuku43/kra/internal/infra/cmuxctl"
+
 	"github.com/tasuku43/kra/internal/infra/gitutil"
 	"github.com/tasuku43/kra/internal/infra/paths"
 	"github.com/tasuku43/kra/internal/infra/statestore"
@@ -25,11 +25,6 @@ import (
 
 var errNoActiveWorkspaces = errors.New("no active workspaces available")
 
-type cmuxCloseClient interface {
-	CloseWorkspace(ctx context.Context, workspace string) error
-}
-
-var newCMUXCloseClient = func() cmuxCloseClient { return cmuxctl.NewClient() }
 var commitClosePreSnapshotFn = commitClosePreSnapshot
 
 func (c *CLI) runWSClose(args []string) int {
@@ -645,7 +640,7 @@ func (c *CLI) closeWorkspace(ctx context.Context, root string, workspaceID strin
 	if err := saveWSCloseLifecycleJournal(root, journal); err != nil {
 		return closeCommitTrace{}, err
 	}
-	c.events.Publish(ctx, lifecycle.Closed, target)
+	c.events.PublishWith(ctx, lifecycle.Closed, target, c.tools.closed)
 	if err := journal.advance(wsClosePhaseCompleted, time.Now().Unix()); err != nil {
 		return closeCommitTrace{}, err
 	}
@@ -657,14 +652,6 @@ func (c *CLI) closeWorkspace(ctx context.Context, root string, workspaceID strin
 	}
 
 	return trace, nil
-}
-
-func isCMUXWorkspaceNotFoundError(err error) bool {
-	msg := strings.ToLower(strings.TrimSpace(err.Error()))
-	if msg == "" {
-		return false
-	}
-	return strings.Contains(msg, "not found") || strings.Contains(msg, "not_found") || strings.Contains(msg, "unknown workspace")
 }
 
 func buildWorkspaceMetaForClose(ctx context.Context, root string, workspaceID string, repos []statestore.WorkspaceRepo) (workspaceMetaFile, workspaceMetaFile, error) {

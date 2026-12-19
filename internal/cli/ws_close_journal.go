@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/tasuku43/kra/internal/app/lifecycle"
-	"github.com/tasuku43/kra/internal/cmuxmap"
 )
 
 const (
@@ -302,7 +301,7 @@ func (c *CLI) resumeWSCloseLifecycleJournal(ctx context.Context, root string, jo
 		}
 	}
 
-	c.events.Publish(ctx, lifecycle.Closed, target)
+	c.events.PublishWith(ctx, lifecycle.Closed, target, c.tools.closed)
 	if err := journal.advance(wsClosePhaseCompleted, time.Now().Unix()); err != nil {
 		return err
 	}
@@ -313,86 +312,6 @@ func (c *CLI) resumeWSCloseLifecycleJournal(ctx context.Context, root string, jo
 		return err
 	}
 	return nil
-}
-
-func closeMappedCMUXWorkspacesBestEffort(ctx context.Context, root string, workspaceID string, debugf func(string, ...any)) {
-	store := cmuxmap.NewStore(root)
-	releaseLock, err := store.AcquireLock(ctx)
-	if err != nil {
-		if debugf != nil {
-			debugf("ws close cmux mapping lock skipped workspace=%s err=%v", workspaceID, err)
-		}
-		return
-	}
-	defer releaseLock()
-	mapping, err := store.Load()
-	if err != nil {
-		if debugf != nil {
-			debugf("ws close cmux mapping load skipped workspace=%s err=%v", workspaceID, err)
-		}
-		return
-	}
-	ws, ok := mapping.Workspaces[workspaceID]
-	if !ok || len(ws.Entries) == 0 {
-		changed := false
-		if ok {
-			delete(mapping.Workspaces, workspaceID)
-			changed = true
-		}
-		if _, hasTodoBase := mapping.Todos[workspaceID]; hasTodoBase {
-			delete(mapping.Todos, workspaceID)
-			changed = true
-		}
-		if changed {
-			if err := store.Save(mapping); err != nil && debugf != nil {
-				debugf("ws close stale cmux mapping cleanup skipped workspace=%s err=%v", workspaceID, err)
-			}
-		}
-		return
-	}
-	client := newCMUXCloseClient()
-	if client == nil {
-		if debugf != nil {
-			debugf("ws close cmux close skipped workspace=%s err=nil client", workspaceID)
-		}
-		return
-	}
-
-	nonRecoverableErr := false
-	for _, entry := range ws.Entries {
-		cmuxWorkspaceID := strings.TrimSpace(entry.CMUXWorkspaceID)
-		if cmuxWorkspaceID == "" {
-			continue
-		}
-		if err := client.CloseWorkspace(ctx, cmuxWorkspaceID); err != nil {
-			if isCMUXWorkspaceNotFoundError(err) {
-				if debugf != nil {
-					debugf("ws close cmux workspace already absent workspace=%s cmux=%s", workspaceID, cmuxWorkspaceID)
-				}
-				continue
-			}
-			nonRecoverableErr = true
-			if debugf != nil {
-				debugf("ws close cmux workspace close failed workspace=%s cmux=%s err=%v", workspaceID, cmuxWorkspaceID, err)
-			}
-			continue
-		}
-		if debugf != nil {
-			debugf("ws close cmux workspace closed workspace=%s cmux=%s", workspaceID, cmuxWorkspaceID)
-		}
-	}
-	if nonRecoverableErr {
-		if debugf != nil {
-			debugf("ws close cmux mapping kept due close errors workspace=%s", workspaceID)
-		}
-		return
-	}
-
-	delete(mapping.Workspaces, workspaceID)
-	delete(mapping.Todos, workspaceID)
-	if err := store.Save(mapping); err != nil && debugf != nil {
-		debugf("ws close cmux mapping save skipped workspace=%s err=%v", workspaceID, err)
-	}
 }
 
 func detectLegacyHalfClosedWSClose(root string, workspaceID string) (bool, string) {

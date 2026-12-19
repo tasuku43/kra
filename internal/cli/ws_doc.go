@@ -81,7 +81,10 @@ func (c *CLI) runWSDocOpen(args []string) int {
 		return code
 	}
 
-	result, runtimeCode, message := newWSDocService().Open(context.Background(), appwsdoc.OpenRequest{
+	if c.tools.document == nil {
+		return c.writeWSDocError(opts.format, target.workspaceID, "cmux_capability_missing", "document viewer unavailable", exitError)
+	}
+	result, runtimeCode, message := c.tools.document(context.Background(), appwsdoc.OpenRequest{
 		Root:        target.root,
 		WorkspaceID: target.workspaceID,
 		Path:        selectedPath,

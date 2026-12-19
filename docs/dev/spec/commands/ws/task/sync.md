@@ -58,3 +58,7 @@ Explicitly reconcile KRA structured tasks with the mapped cmux workspace's nativ
   - `workspaces[]`
   - `failures[]`
 - `error`
+
+## Adapter availability
+
+Explicit cmux operations require a configured capability. When disabled, fail before calling cmux or accessing its mappings. Local commands remain available.
