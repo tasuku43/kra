@@ -256,6 +256,7 @@ func (c *CLI) printWSUsage(w io.Writer) {
   kra ws status [--id <id> | --current | --cmux-current | --select | --all]
   kra ws task <subcommand> [args]
   kra ws log [--id <id> | --current] [--list | [--] <message>]
+  kra ws show (--id <id> | --all) [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--format human|json]
   kra ws list|ls [--archived] [--tree] [--format human|tsv|json]
   kra ws dashboard [--archived] [--workspace <id>] [--format human|json]
   kra ws lock [--id <id> | --current | --select | --multi-select] [--format human|json]

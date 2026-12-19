@@ -170,3 +170,19 @@ Notes:
 - Automation JSON guide: `docs/user/guides/AUTOMATION_JSON.md`
 - Specs: `docs/dev/spec/README.md`
 - Release operations: `docs/dev/ops/RELEASING.md`
+
+## Preserve and revisit evidence
+
+Use your own layout. Record decisions when the reasons and measurements are available.
+An enabled cmux integration can mirror the message, so omit secrets and transcripts.
+
+```sh
+kra ws log --id PERF-123 -- "Limited concurrency after p95 fell from 250 to 100 ms in the load test. See benchmarks/run.csv"
+kra ws log --id PERF-123 --list
+kra ws show --id PERF-123
+kra ws show --all --since 2026-04-01 --until 2026-09-30 --format json
+```
+
+Dates select workspaces with recorded activity in the inclusive UTC period. Check undated
+material separately with an unfiltered inventory. Inspect original files, verify attribution
+and cite relative paths. The inventory does not restrict direct filesystem searches.

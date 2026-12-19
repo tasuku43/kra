@@ -154,6 +154,8 @@ func (c *CLI) runWS(args []string) int {
 		return c.runWSCreate(args[1:])
 	case "import":
 		return c.runWSImport(args[1:])
+	case "show":
+		return c.runWSShow(args[1:])
 	case "list":
 		return c.runWSList(args[1:])
 	case "ls":

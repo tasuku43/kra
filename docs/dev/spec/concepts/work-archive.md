@@ -1,9 +1,11 @@
 ---
 title: "Daily work and retrospective discovery"
-status: planned
+status: implemented
+pending: [ARCHIVE-005, ARCHIVE-006]
 ---
 
 # Work archive
+
 
 Organize the interface around continuing work, capturing useful facts and looking back.
 Preserve existing commands except for the retired shell wrapper. Terminal behavior belongs
@@ -28,3 +30,14 @@ Future evaluation: exercise multiple evaluation periods, reopen cycles, reposito
 ticketless research, abandoned work and shared outcomes. Cite sources for each claim and
 identify missing evidence. Validate with 1,000 workspaces without requiring Git history,
 a terminal, a remote service or a private database.
+
+## Discovery contract
+
+`kra ws show (--id ID | --all) [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--format human|json]`
+reads both scopes. Inclusive UTC calendar dates select workspaces by creation, dated log
+lines, saved close records and dated approved insight filenames. Return matching dates
+and source locations plus the entire file inventory, not a claim that all files date to
+that period. Without filters retain undated material. Return relative paths and sizes,
+never inline file bodies. Skip hidden entries, control files, symlinks and top-level repos.
+Report unreadable workspaces as warnings in batch results. Use direct file tools for full-text
+search and layouts outside this convenience view.
