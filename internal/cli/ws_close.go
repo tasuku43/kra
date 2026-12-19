@@ -31,7 +31,7 @@ func (c *CLI) runWSClose(args []string) int {
 	directWorkspaceID := ""
 	outputFormat := "human"
 	force := false
-	doCommit := true
+	doCommit := !c.skipSnapshots
 	dryRun := false
 	commitModeExplicit := ""
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {

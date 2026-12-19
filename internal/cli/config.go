@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/tasuku43/kra/internal/config"
 	"github.com/tasuku43/kra/internal/infra/paths"
@@ -28,4 +29,35 @@ func (c *CLI) loadMergedConfig(root string) (config.Config, error) {
 		return config.Config{}, err
 	}
 	return merged, nil
+}
+
+// Bind once for the invocation, before scaffolding or any command mutation.
+func (c *CLI) configureAdapters(args []string) error {
+	switch args[0] {
+	case "ws", "task", "doctor":
+	case "root":
+		if len(args) < 2 || args[1] != "open" {
+			return nil
+		}
+	default:
+		return nil
+	}
+	if len(args) > 1 && (args[1] == "help" || args[1] == "--help" || args[1] == "-h") {
+		return nil
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	root, err := paths.ResolveExistingRoot(wd)
+	if err != nil {
+		return nil
+	} // Keep command-specific missing-root errors.
+	cfg, err := c.loadMergedConfig(root)
+	if err != nil {
+		return err
+	}
+	c.bindTools(cfg.Adapters.CMUXEnabled())
+	c.skipSnapshots = !cfg.Adapters.AutoCommit()
+	return nil
 }

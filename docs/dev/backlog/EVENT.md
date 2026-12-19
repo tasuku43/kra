@@ -80,7 +80,7 @@ internal until every affected path honors them.
   - Depends: EVENT-005
   - Serial: yes
 
-- [ ] EVENT-007: Expose adapter configuration and replace remaining bridges
+- [x] EVENT-007: Expose adapter configuration and replace remaining bridges
   - What: Wire built-ins at composition time, remove temporary close/log bridges, expose
     global and root selection and update help, config scaffolds and JSON contracts.
   - Verify: missing config preserves defaults, explicit false overrides true, flags win,

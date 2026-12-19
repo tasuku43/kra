@@ -1,7 +1,6 @@
 ---
 title: "Integration adapters and selection"
 status: implemented
-pending: [EVENT-007]
 ---
 
 # Integration adapters and selection

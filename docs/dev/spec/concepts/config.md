@@ -109,3 +109,18 @@ Generated root/global config files should include a short header comment that ex
 
 - precedence order (`CLI > root > global > default`)
 - empty-string handling ("unset")
+
+## Workspace adapters
+
+```yaml
+adapters:
+  cmux:
+    enabled: false
+  git:
+    auto_commit: false
+```
+
+Both keys default to true. Merge independently, with explicit root false overriding
+global true. Only YAML booleans are valid. Unknown adapter names and keys fail before
+mutation. Existing commit flags override configuration. See [adapters](adapters.md)
+for command scope, disabled capabilities and recovery.

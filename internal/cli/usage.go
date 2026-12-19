@@ -288,7 +288,8 @@ func (c *CLI) printWSOpenUsage(w io.Writer) {
   kra ws open [--id <id> | --current | --select | --multi-select | --all] [--command <cmd>] [--concurrency <n>] [--format human|json]
 
 Open workspace runtime flow.
-When --command is provided, kra runs it after cd'ing into the workspace. New cmux workspaces start with the command; existing cmux workspaces receive it on their selected surface.
+Use the configured opener. With adapters.cmux.enabled: false, open one directory and skip --command.
+Set adapters.git.auto_commit: false to skip workspace snapshots while keeping Git worktrees.
 `)
 }
 

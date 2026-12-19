@@ -64,6 +64,18 @@ func (c *CLI) Run(args []string) int {
 		c.printRootUsage(c.Err)
 		return exitUsage
 	}
+	if err := c.configureAdapters(args); err != nil {
+		if wantsJSONFormat(args) {
+			action := args[0]
+			if len(args) > 1 && !strings.HasPrefix(args[1], "-") {
+				action += "." + args[1]
+			}
+			_ = writeCLIJSON(c.Out, cliJSONResponse{Action: action, Error: &cliJSONError{Code: "invalid_config", Message: err.Error()}})
+		} else {
+			fmt.Fprintf(c.Err, "load config: %v\n", err)
+		}
+		return exitError
+	}
 	if shouldBootstrapGlobalConfig(args) {
 		if err := ensureGlobalConfigScaffold(); err != nil {
 			fmt.Fprintf(c.Err, "initialize global config: %v\n", err)

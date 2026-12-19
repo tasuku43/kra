@@ -26,7 +26,7 @@ type reopenCommitTrace struct {
 }
 
 func (c *CLI) runWSReopen(args []string) int {
-	doCommit := true
+	doCommit := !c.skipSnapshots
 	outputFormat := "human"
 	dryRun := false
 	commitModeExplicit := ""

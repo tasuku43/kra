@@ -1,7 +1,6 @@
 ---
 title: "Workspace lifecycle events and hooks"
 status: implemented
-pending: [EVENT-007]
 ---
 
 # Workspace lifecycle events and hooks

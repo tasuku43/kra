@@ -559,6 +559,12 @@ func defaultRootConfigContent() string {
 #
 # Empty string values are treated as unset.
 
+# adapters:
+#   cmux:
+#     enabled: true
+#   git:
+#     auto_commit: true
+
 workspace:
   defaults:
     template: default

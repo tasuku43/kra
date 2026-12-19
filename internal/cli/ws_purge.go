@@ -32,7 +32,7 @@ type purgeCommitTrace struct {
 func (c *CLI) runWSPurge(args []string) int {
 	var noPrompt bool
 	var force bool
-	doCommit := true
+	doCommit := !c.skipSnapshots
 	var outputFormat = "human"
 	var dryRun bool
 	commitModeExplicit := ""

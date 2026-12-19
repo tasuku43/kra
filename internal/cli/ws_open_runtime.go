@@ -251,7 +251,7 @@ func (c *CLI) writeWSOpenCDFallback(format string, target appopen.Target, trimme
 				"mode":               "fallback-cd",
 				"cwd_synced":         true,
 				"runtime_available":  false,
-				"fallback_reason":    trimmedReason,
+				"fallback_reason":    trimmedReason, "command_executed": false,
 			},
 		})
 		return exitOK
@@ -713,11 +713,15 @@ func (c *CLI) writeWSOpenError(format string, code string, workspaceID string, m
 }
 
 func (c *CLI) openService() appopen.Service {
-	return appopen.Service{Provider: c.tools.open, ChangeDirectory: emitShellActionCD, Events: &c.events,
+	svc := appopen.Service{Provider: c.tools.open, ChangeDirectory: emitShellActionCD, Events: &c.events,
 		Advance: func(root string, items []appopen.Item) error {
 			return markWSOpenResultsInProgress(root, items, time.Now().Unix())
 		},
 		Record: commitWSOpenMetadata}
+	if c.skipSnapshots {
+		svc.Record = nil
+	}
+	return svc
 }
 func (c *CLI) openCMUX(ctx context.Context, req appopen.Request) appopen.Result {
 	svc := appcmux.NewService(func() appcmux.Client { return wsOpenClientAdapter{inner: newCMUXOpenClient()} }, newCMUXMapStore)

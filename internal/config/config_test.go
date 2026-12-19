@@ -370,3 +370,30 @@ func TestMerge_RootOverridesGlobal(t *testing.T) {
 		t.Fatalf("integration.import.defaults.target = %q, want %q", got.Integration.Import.Defaults.Target, ImportTargetBoth)
 	}
 }
+
+func TestAdapterSelection(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	load := func(s string) (Config, error) {
+		if err := os.WriteFile(path, []byte(s), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return LoadFile(path)
+	}
+	global, err := load("adapters: {cmux: {enabled: true}, git: {auto_commit: false}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := load("adapters: {cmux: {enabled: false}}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := Merge(global, root).Adapters
+	if a.CMUXEnabled() || a.AutoCommit() {
+		t.Fatal(a)
+	}
+	for _, s := range []string{"unknown: {}", "cmux: {enabled: 'false'}", "git: {auto_commit: null}", "git: {enabled: false}", "cmux: 1"} {
+		if _, err := load("adapters: {" + s + "}"); err == nil {
+			t.Fatal(s)
+		}
+	}
+}

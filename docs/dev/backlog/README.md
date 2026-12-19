@@ -48,7 +48,7 @@ Backlog is managed by epic/prefix under `docs/dev/backlog/*.md`.
 
 ## File Status
 
-- [ ] `docs/dev/backlog/EVENT.md` (`6/8` done)
+- [ ] `docs/dev/backlog/EVENT.md` (`7/8` done)
 - [x] `docs/dev/backlog/FS-STATE.md` (`8/8` done)
 - [x] `docs/dev/backlog/MVP.md` (`19/19` done)
 - [x] `docs/dev/backlog/UX-WS.md` (`33/33` done)

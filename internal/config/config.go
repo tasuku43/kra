@@ -30,6 +30,7 @@ const (
 )
 
 type Config struct {
+	Adapters    Adapters          `yaml:"adapters,omitempty"`
 	Workspace   WorkspaceConfig   `yaml:"workspace"`
 	Integration IntegrationConfig `yaml:"integration"`
 }
@@ -212,6 +213,12 @@ func Merge(global Config, root Config) Config {
 	root.Normalize()
 
 	out := global
+	if root.Adapters.CMUX.Enabled != nil {
+		out.Adapters.CMUX.Enabled = root.Adapters.CMUX.Enabled
+	}
+	if root.Adapters.Git.AutoCommit != nil {
+		out.Adapters.Git.AutoCommit = root.Adapters.Git.AutoCommit
+	}
 	if root.Workspace.Defaults.Template != "" {
 		out.Workspace.Defaults.Template = root.Workspace.Defaults.Template
 	}

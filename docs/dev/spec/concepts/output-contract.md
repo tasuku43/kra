@@ -61,3 +61,10 @@ Implemented code classes in this phase:
 
 - `ws create` (`--format json`)
 - `ws import jira` (`--format json`; legacy `--json` remains as an alias)
+
+## Adapter selection
+
+Invalid adapter configuration produces `invalid_config` before mutation. Disabled
+workspace snapshots leave create's `commit_sha` empty. Directory fallback reports
+`command_executed=false` and the reason, without the command text. A multi-target
+request without a configured opener reports `opener_unavailable`.
