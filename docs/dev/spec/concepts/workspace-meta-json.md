@@ -135,3 +135,11 @@ This file is canonical and stored in:
 Optional top-level `template_files` preserves the original template's relative path to
 digest map for file coverage across baseline refresh and reopen. Never update it on reopen.
 For older workspaces without this map the original template is unknown.
+
+## Close history
+
+Append one `close_history` entry per archive transition, with `closed_at` (Unix seconds)
+and optional `revisions` containing the repository identity, alias, branch and locally
+resolvable `head_commit` and `base_commit` before removal. Missing refs remain absent.
+Reopening keeps this history. These pointers neither retain Git objects nor change
+branch restoration. Older undated archives are not backfilled from updated_at.

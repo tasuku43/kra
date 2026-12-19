@@ -119,7 +119,7 @@ func (c *CLI) runWSInsightAdd(args []string) int {
 		useColorOut,
 		styleSuccess(fmt.Sprintf("Insight saved: %s", createdPath), useColorOut),
 		styleMuted(fmt.Sprintf("workspace: %s", opts.workspace), useColorOut),
-		styleMuted(fmt.Sprintf("ticket: %s", opts.ticket), useColorOut),
+		styleMuted(fmt.Sprintf("ticket: %s", fallbackInsightText(opts.ticket)), useColorOut),
 	)
 	return exitOK
 }
@@ -239,9 +239,6 @@ func parseWSInsightAddOptions(args []string) (wsInsightAddOptions, error) {
 	}
 	if err := validateWorkspaceID(opts.workspace); err != nil {
 		return opts, fmt.Errorf("invalid --id: %w", err)
-	}
-	if strings.TrimSpace(opts.ticket) == "" {
-		return opts, fmt.Errorf("--ticket is required")
 	}
 	if strings.TrimSpace(opts.sessionID) == "" {
 		return opts, fmt.Errorf("--session-id is required")

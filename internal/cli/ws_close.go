@@ -14,6 +14,7 @@ import (
 
 	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/repolock"
+	"github.com/tasuku43/kra/internal/app/workspacemeta"
 	"github.com/tasuku43/kra/internal/config"
 	"github.com/tasuku43/kra/internal/core/repospec"
 	"github.com/tasuku43/kra/internal/core/workspacerisk"
@@ -693,6 +694,22 @@ func buildWorkspaceMetaForClose(ctx context.Context, root string, workspaceID st
 	updated.ReposRestore = entries
 	updated.Workspace.Status = "archived"
 	updated.Workspace.UpdatedAt = time.Now().Unix()
+	record := workspacemeta.CloseRecord{ClosedAt: updated.Workspace.UpdatedAt}
+	for _, r := range entries {
+		dir := filepath.Join(root, "workspaces", workspaceID, "repos", r.Alias)
+		revision := func(ref string) string {
+			if _, err := os.Lstat(filepath.Join(dir, ".git")); err != nil {
+				return ""
+			}
+			out, err := gitutil.Run(ctx, dir, "rev-parse", "--verify", "--end-of-options", ref+"^{commit}")
+			if err != nil {
+				return ""
+			}
+			return strings.TrimSpace(out)
+		}
+		record.Revisions = append(record.Revisions, workspacemeta.Revision{RepoUID: r.RepoUID, Alias: r.Alias, Branch: r.Branch, HeadCommit: revision("HEAD"), BaseCommit: revision(r.BaseRef)})
+	}
+	updated.CloseHistory = append(slices.Clone(original.CloseHistory), record)
 	return original, updated, nil
 }
 

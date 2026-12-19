@@ -3,7 +3,7 @@ title: "`kra ws insight add`"
 status: implemented
 ---
 
-# `kra ws insight add --id <workspace-id> --ticket <ticket> --session-id <session-id> --what "<text>" --approved [--context "<text>"] [--why "<text>"] [--next "<text>"] [--tag <tag> ...] [--format human|json]`
+# `kra ws insight add --id <workspace-id> [--ticket <ticket>] --session-id <session-id> --what "<text>" --approved [--context "<text>"] [--why "<text>"] [--next "<text>"] [--tag <tag> ...] [--format human|json]`
 
 ## Purpose
 
@@ -35,7 +35,7 @@ This command is experimental in phase 1.
   - derive from `--what`, lowercase kebab-case, fallback `insight`
 - frontmatter required:
   - `kind: insight`
-  - `ticket`
+  - `ticket` (empty when omitted)
   - `workspace`
   - `created_at` (RFC3339 UTC)
   - `session_id`

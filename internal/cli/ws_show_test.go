@@ -53,3 +53,55 @@ func TestShowRecords(t *testing.T) {
 		}
 	}
 }
+
+func TestShowRepeatedCloseRevisions(t *testing.T) {
+	env, _ := prepareActiveWorkspaceForCloseTest(t)
+	dirs, err := filepath.Glob(filepath.Join(env.Root, "workspaces/WS1/repos/*"))
+	if err != nil || len(dirs) != 1 {
+		t.Fatal(dirs, err)
+	}
+	head := strings.TrimSpace(mustGitOutput(t, dirs[0], "rev-parse", "HEAD"))
+	for _, verb := range []string{"close", "reopen", "close", "show"} {
+		var out, stderr bytes.Buffer
+		args := []string{"ws", verb, "--id", "WS1"}
+		if verb == "show" {
+			args = append(args, "--format", "json")
+		} else {
+			args = append(args, "--no-commit")
+		}
+		if New(&out, &stderr).Run(args) != exitOK {
+			t.Fatal(verb, out.String(), stderr.String())
+		}
+		if verb == "show" {
+			for _, part := range []string{`"kind":"closed"`, `"head_commit":"` + head + `"`, `"base_commit":"` + head + `"`} {
+				if strings.Count(out.String(), part) != 2 {
+					t.Fatal(part, out.String())
+				}
+			}
+		}
+	}
+}
+
+func TestShowRejectsInvalidTimeAndPreservesJSON(t *testing.T) {
+	root := prepareCurrentRootForTest(t)
+	seedWorkspaceMeta(t, root, "active", "A")
+	dir := seedWorkspaceMeta(t, root, "active", "BAD")
+	if err := writeWorkspaceMetaFile(dir, newWorkspaceMetaFileForCreate("BAD", "", "", 1700000000000)); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	if New(&out, &stderr).Run([]string{"ws", "show", "--unknown", "--format", "json"}) != exitUsage || !json.Valid(out.Bytes()) {
+		t.Fatal(out.String())
+	}
+	out.Reset()
+	if New(&out, &stderr).Run([]string{"ws", "show", "--all", "--format", "json"}) != exitOK || !json.Valid(out.Bytes()) || !strings.Contains(out.String(), "invalid created_at") || !strings.Contains(out.String(), "workspaces/A") {
+		t.Fatal(out.String())
+	}
+	if New(failedInventoryWriter{}, &stderr).Run([]string{"ws", "show", "--all", "--format", "json"}) != exitError {
+		t.Fatal("ignored output error")
+	}
+}
+
+type failedInventoryWriter struct{}
+
+func (failedInventoryWriter) Write([]byte) (int, error) { return 0, os.ErrClosed }

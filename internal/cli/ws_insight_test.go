@@ -203,3 +203,14 @@ func TestCLI_WS_InsightAdd_JSON_WorkspaceNotFound(t *testing.T) {
 		t.Fatalf("unexpected json response: %+v", resp)
 	}
 }
+
+func TestTicketlessInsightStillRequiresApproval(t *testing.T) {
+	args := []string{"--id", "RESEARCH", "--session-id", "session", "--what", "Measured query time"}
+	if _, err := parseWSInsightAddOptions(args); err == nil || !strings.Contains(err.Error(), "approved") {
+		t.Fatal(err)
+	}
+	opts, err := parseWSInsightAddOptions(append(args, "--approved"))
+	if err != nil || opts.ticket != "" {
+		t.Fatal(opts, err)
+	}
+}

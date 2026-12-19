@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/tasuku43/kra/internal/app/records"
@@ -36,7 +35,7 @@ func (c *CLI) runWSShow(args []string) int {
 		return exitOK
 	}
 	invalid := func(msg string) int {
-		if *format == "json" || slices.Contains(args, "--format=json") {
+		if wantsJSONFormat(args) {
 			_ = writeCLIJSON(c.Out, cliJSONResponse{Action: action, Error: &cliJSONError{Code: "invalid_argument", Message: msg}})
 		} else {
 			fmt.Fprintln(c.Err, msg)
@@ -109,7 +108,10 @@ func (c *CLI) runWSShow(args []string) int {
 		return c.writeRootRuntimeError(*format, action, "not_found", "workspace not found: "+*id)
 	}
 	if *format == "json" {
-		_ = writeCLIJSON(c.Out, cliJSONResponse{OK: true, Action: action, Result: map[string]any{"items": items, "warnings": warnings}})
+		if err := writeCLIJSON(c.Out, cliJSONResponse{OK: true, Action: action, Result: map[string]any{"items": items, "warnings": warnings}}); err != nil {
+			fmt.Fprintln(c.Err, err)
+			return exitError
+		}
 		return exitOK
 	}
 	for _, v := range items {
@@ -123,6 +125,16 @@ func (c *CLI) runWSShow(args []string) int {
 				ref += fmt.Sprintf(":%d", a.Line)
 			}
 			fmt.Fprintf(c.Out, "  %s  %s  %s\n", a.At.Format(time.RFC3339), a.Kind, ref)
+			for _, rev := range a.Revisions {
+				fmt.Fprintf(c.Out, "    %s  %s", rev.Alias, rev.Branch)
+				if rev.HeadCommit != "" {
+					fmt.Fprintf(c.Out, "  head %s", rev.HeadCommit)
+				}
+				if rev.BaseCommit != "" {
+					fmt.Fprintf(c.Out, "  base %s", rev.BaseCommit)
+				}
+				fmt.Fprintln(c.Out)
+			}
 		}
 		for _, f := range v.Files {
 			fmt.Fprintf(c.Out, "  %s  (%d bytes)\n", f.Path, f.Bytes)

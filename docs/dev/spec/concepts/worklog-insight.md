@@ -41,7 +41,7 @@ No background capture is executed in this phase.
 Use an explicit one-shot write command:
 
 ```sh
-kra ws insight add --id <workspace-id> --ticket <ticket> --session-id <session-id> --what "<text>" --approved [--context "<text>"] [--why "<text>"] [--next "<text>"] [--tag <tag> ...] [--format human|json]
+kra ws insight add --id <workspace-id> [--ticket <ticket>] --session-id <session-id> --what "<text>" --approved [--context "<text>"] [--why "<text>"] [--next "<text>"] [--tag <tag> ...] [--format human|json]
 ```
 
 Guardrails:
@@ -66,7 +66,7 @@ Filename:
 Frontmatter (required fields):
 
 - `kind` (`insight` in phase 1)
-- `ticket`
+- `ticket` (empty when omitted)
 - `workspace`
 - `created_at`
 - `session_id`

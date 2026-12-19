@@ -317,7 +317,7 @@ Subcommands:
 
 func (c *CLI) printWSInsightAddUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  kra ws insight add --id <workspace-id> --ticket <ticket> --session-id <session-id> --what "<text>" --approved [--context "<text>"] [--why "<text>"] [--next "<text>"] [--tag <tag> ...] [--format human|json]
+  kra ws insight add --id <workspace-id> [--ticket <ticket>] --session-id <session-id> --what "<text>" --approved [--context "<text>"] [--why "<text>"] [--next "<text>"] [--tag <tag> ...] [--format human|json]
 
 Save one approved insight document into worklog/insights.
 `)

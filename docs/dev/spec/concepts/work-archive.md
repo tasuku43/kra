@@ -1,7 +1,6 @@
 ---
 title: "Daily work and retrospective discovery"
 status: implemented
-pending: [ARCHIVE-006]
 ---
 
 # Work archive
@@ -26,7 +25,7 @@ files. Keep notes and artifacts counts. Empty files and unchanged template scaff
 are not evidence. Do not require summaries. Show actionable blocked and completed states
 even on narrow terminals.
 
-Future evaluation: exercise multiple evaluation periods, reopen cycles, repository revisions,
+Evaluation: exercise multiple evaluation periods, reopen cycles, repository revisions,
 ticketless research, abandoned work and shared outcomes. Cite sources for each claim and
 identify missing evidence. Validate with 1,000 workspaces without requiring Git history,
 a terminal, a remote service or a private database.
@@ -48,3 +47,10 @@ Ignore zero-byte files and unchanged initial template files. Count visible regul
 from the inventory. Keep notes/artifacts categories when present, use `recorded` for
 other records alone. Report other_count in detail. This indicates presence only.
 Legacy workspaces without template hashes can only exclude known default scaffolding.
+
+Use [close history](workspace-meta-json.md#close-history) to surface each recorded close
+and its revision pointers in the selected period. Insight capture can omit the ticket
+for research and other untracked work. Session identity and approval remain required.
+
+Report malformed timestamps per workspace. JSON usage errors are independent of option
+order. Output failures must return nonzero.

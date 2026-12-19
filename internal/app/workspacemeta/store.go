@@ -11,7 +11,21 @@ import (
 
 const FileName = ".kra.meta.json"
 
+type Revision struct {
+	RepoUID    string `json:"repo_uid"`
+	Alias      string `json:"alias"`
+	Branch     string `json:"branch"`
+	HeadCommit string `json:"head_commit,omitempty"`
+	BaseCommit string `json:"base_commit,omitempty"`
+}
+
+type CloseRecord struct {
+	ClosedAt  int64      `json:"closed_at"`
+	Revisions []Revision `json:"revisions,omitempty"`
+}
+
 type File struct {
+	CloseHistory  []CloseRecord     `json:"close_history,omitempty"`
 	TemplateFiles map[string]string `json:"template_files,omitempty"`
 	SchemaVersion int               `json:"schema_version"`
 	Workspace     Workspace         `json:"workspace"`

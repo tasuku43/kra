@@ -18,10 +18,11 @@ type File struct {
 	Bytes int64  `json:"bytes"`
 }
 type Activity struct {
-	Kind string    `json:"kind"`
-	At   time.Time `json:"at"`
-	Path string    `json:"path"`
-	Line int       `json:"line,omitempty"`
+	Revisions []workspacemeta.Revision `json:"revisions,omitempty"`
+	Kind      string                   `json:"kind"`
+	At        time.Time                `json:"at"`
+	Path      string                   `json:"path"`
+	Line      int                      `json:"line,omitempty"`
 }
 type Inventory struct {
 	ID        string     `json:"id"`
@@ -92,12 +93,25 @@ func Inspect(root, scope, id string, p Period) (Inventory, error) {
 	v.Title = meta.Workspace.Title
 	v.SourceURL = meta.Workspace.SourceURL
 	add := func(kind string, t time.Time, path string, line int) {
-		if p.Matches(t) {
-			v.Activity = append(v.Activity, Activity{kind, t.UTC(), path, line})
+		if t.UTC().Year() >= 0 && t.UTC().Year() <= 9999 && p.Matches(t) {
+			v.Activity = append(v.Activity, Activity{Kind: kind, At: t.UTC(), Path: path, Line: line})
 		}
+	}
+	const lastRFC3339Second = 253402300799
+	if meta.Workspace.CreatedAt > lastRFC3339Second {
+		return v, fmt.Errorf("%s: invalid created_at (expected Unix seconds)", rel)
 	}
 	if meta.Workspace.CreatedAt > 0 {
 		add("created", time.Unix(meta.Workspace.CreatedAt, 0), workspacemeta.FileName, 0)
+	}
+	for _, record := range meta.CloseHistory {
+		if record.ClosedAt > lastRFC3339Second {
+			return v, fmt.Errorf("%s: invalid closed_at (expected Unix seconds)", rel)
+		}
+		at := time.Unix(record.ClosedAt, 0).UTC()
+		if record.ClosedAt > 0 && p.Matches(at) {
+			v.Activity = append(v.Activity, Activity{Kind: "closed", At: at, Path: workspacemeta.FileName, Revisions: record.Revisions})
+		}
 	}
 	v.Files, err = Files(dir)
 	if err != nil {
