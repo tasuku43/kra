@@ -28,6 +28,7 @@ Backlog is managed by epic/prefix under `docs/dev/backlog/*.md`.
 
 ## Files
 
+- [EVENT](EVENT.md): personal work archive, lifecycle events and selectable adapters
 - `docs/dev/backlog/FS-STATE.md`: FS-first migration
 - `docs/dev/backlog/MVP.md`: MVP foundation, lifecycle, hardening
 - `docs/dev/backlog/UX-WS.md`: workspace UX and unified entry
@@ -47,6 +48,7 @@ Backlog is managed by epic/prefix under `docs/dev/backlog/*.md`.
 
 ## File Status
 
+- [ ] `docs/dev/backlog/EVENT.md` (`1/8` done)
 - [x] `docs/dev/backlog/FS-STATE.md` (`8/8` done)
 - [x] `docs/dev/backlog/MVP.md` (`19/19` done)
 - [x] `docs/dev/backlog/UX-WS.md` (`33/33` done)
@@ -113,6 +115,8 @@ Legend:
 - **Parallel**: can be implemented independently once its dependencies are done.
 
 ## Parallelizable groups (guide)
+
+- Implement EVENT-001 through EVENT-008 serially, in numeric order.
 
 - After MVP-001:
   - MVP-002 and MVP-003 can proceed in parallel.

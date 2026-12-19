@@ -178,3 +178,7 @@ func assertNoForbiddenImport(t *testing.T, dir string, forbidden []string) {
 func TestNoAstMutationInGuard(t *testing.T) {
 	var _ ast.Node
 }
+
+func TestLifecycleDoesNotDependOnTools(t *testing.T) {
+	assertNoForbiddenImport(t, "../app/lifecycle", []string{"/internal/infra", "/internal/app/cmux", "/internal/cmux", "os/exec"})
+}

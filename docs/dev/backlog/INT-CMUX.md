@@ -6,6 +6,7 @@ status: planned
 # INT-CMUX Backlog
 
 Note:
+- Completed items record shipped behavior. Version-specific adapters and the migration to lifecycle hooks are tracked in [EVENT](EVENT.md).
 - Current source of truth for user-facing cmux integration is:
   - `docs/dev/spec/commands/ws/open.md`
   - `docs/dev/spec/commands/ws/select.md`
