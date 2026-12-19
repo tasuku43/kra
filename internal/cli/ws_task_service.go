@@ -19,6 +19,12 @@ func newWorkspaceTaskService() *wstask.Service {
 	return wstask.NewService(appports.NewWSTaskPort())
 }
 
+func (c *CLI) workspaceTasks() *wstask.Service {
+	svc := newWorkspaceTaskService()
+	svc.Events = &c.events
+	return svc
+}
+
 func newRootTaskService() *wstask.Service {
 	return wstask.NewService(appports.NewRootTaskPort())
 }

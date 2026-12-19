@@ -55,3 +55,7 @@ This command is experimental in phase 1.
   - `path`
   - `kind` (`insight`)
 - `error`
+
+## Local events
+
+Publish `insight.added` after approval only after a successful local change. Failed or unchanged writes produce no events. Observer errors do not undo the local change or initiate Todo sync.

@@ -109,7 +109,7 @@ func (c *CLI) runWSStatus(args []string) int {
 		return exitError
 	}
 	useColor := writerSupportsColor(c.Out) && !opts.noColor
-	err = runWSTaskTUI(inFile, c.Out, root, target, opts, useColor)
+	err = runWSTaskTUI(inFile, c.Out, root, target, opts, useColor, c.workspaceTasks())
 	if err != nil {
 		fmt.Fprintf(c.Err, "ws status: %v\n", err)
 		return exitError
@@ -117,8 +117,8 @@ func (c *CLI) runWSStatus(args []string) int {
 	return exitOK
 }
 
-func runWSTaskTUI(in *os.File, out io.Writer, root string, target wsTaskTarget, opts wsTaskTUIOptions, useColor bool) error {
-	model := newWSTaskTUIModel(root, target, opts, useColor)
+func runWSTaskTUI(in *os.File, out io.Writer, root string, target wsTaskTarget, opts wsTaskTUIOptions, useColor bool, svc *wstask.Service) error {
+	model := newWSTaskTUIModelWithService(root, target, opts, svc, useColor)
 	program := newWSTaskTUIProgram(in, out, model)
 	_, err := program.Run()
 	return err

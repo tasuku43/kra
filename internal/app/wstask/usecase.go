@@ -1,6 +1,7 @@
 package wstask
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"gopkg.in/yaml.v3"
 )
 
@@ -153,7 +155,8 @@ type Port interface {
 }
 
 type Service struct {
-	port Port
+	Events *lifecycle.Bus
+	port   Port
 }
 
 var (
@@ -471,6 +474,7 @@ func (s *Service) Add(root string, workspaceID string, title string, description
 		if err := s.saveSnapshot(snapshot, string(rendered)); err != nil {
 			return AddResult{}, err
 		}
+		s.publish(root, workspaceID, item.ID, lifecycle.TaskCreated)
 		return AddResult{Path: snapshot.Path, Task: item}, nil
 	default: // MD or empty -> create workspace.md
 		var doc *parsedDocument
@@ -487,6 +491,7 @@ func (s *Service) Add(root string, workspaceID string, title string, description
 		if err := s.saveSnapshot(snapshot, doc.render()); err != nil {
 			return AddResult{}, err
 		}
+		s.publish(root, workspaceID, item.ID, lifecycle.TaskCreated)
 		return AddResult{Path: snapshot.Path, Task: item}, nil
 	}
 }
@@ -529,7 +534,21 @@ func AllowedTransitions(current Status) []Status {
 }
 
 func (s *Service) Status(root string, workspaceID string, taskID string, next Status) (TransitionResult, error) {
-	return s.transition(root, workspaceID, taskID, next)
+	result, err := s.transition(root, workspaceID, taskID, next)
+	if err == nil && result.Task.Changed && result.Task.Status == StatusDone {
+		s.publish(root, workspaceID, result.Task.ID, lifecycle.TaskCompleted)
+	}
+	return result, err
+}
+
+func (s *Service) publish(root, id, task string, fact lifecycle.Fact) {
+	if s.Events == nil {
+		return
+	}
+	path := "workspaces/" + id
+	target := lifecycle.NewTarget(root, id, path, path)
+	target.TaskID = task
+	s.Events.Publish(context.Background(), fact, target)
 }
 
 func (s *Service) Start(root string, workspaceID string, taskID string) (TransitionResult, error) {

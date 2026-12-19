@@ -19,6 +19,7 @@ const (
 )
 
 type CLI struct {
+	logMirror     func(context.Context, string) error
 	skipSnapshots bool
 	events        lifecycle.Bus
 	In            io.Reader
@@ -36,11 +37,13 @@ type CLI struct {
 
 func New(out io.Writer, err io.Writer) *CLI {
 	c := &CLI{
-		In:      os.Stdin,
-		Out:     out,
-		Err:     err,
-		Version: "dev",
+		logMirror: mirrorCMUXLog,
+		In:        os.Stdin,
+		Out:       out,
+		Err:       err,
+		Version:   "dev",
 	}
+	c.events.Diagnostic = func(f lifecycle.Fact, id string, _ error) { c.debugf("observer failed event=%s subscriber=%s", f, id) }
 	if err := c.events.Subscribe(lifecycle.Closed, "cmux", func(ctx context.Context, e lifecycle.Envelope) error {
 		closeMappedCMUXWorkspacesBestEffort(ctx, e.Root, e.WorkspaceID, c.debugf)
 		return nil

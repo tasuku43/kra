@@ -77,3 +77,7 @@ editor.
 - task reordering
 - task rename/edit
 - task-specific done criteria
+
+## Local events
+
+Publish `task.created` on add and `task.completed` on transition to done only after a successful local change. Failed or unchanged writes produce no events. Observer errors do not undo the local change or initiate Todo sync.

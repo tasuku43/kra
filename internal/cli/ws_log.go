@@ -1,17 +1,19 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/infra/paths"
 )
 
-var runCMUXLogCommand = func(message string) error {
-	cmd := exec.Command("cmux", "log", "--level", "info", message)
+var runCMUXLogCommand = func(ctx context.Context, message string) error {
+	cmd := exec.CommandContext(ctx, "cmux", "log", "--level", "info", message)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		trimmed := strings.TrimSpace(string(out))
 		if trimmed == "" {
@@ -134,7 +136,9 @@ parseFlags:
 		return exitError
 	}
 
-	c.tryCMUXLogMirror(message)
+	rel, _ := filepath.Rel(root, workspacePath)
+	t := lifecycle.NewTarget(root, workspaceID, rel, rel)
+	c.publishLog(t, message)
 
 	useColorOut := writerSupportsColor(c.Out)
 	printResultSection(
@@ -158,11 +162,18 @@ func appendWorkspaceLogLine(path string, message string) error {
 	return nil
 }
 
-func (c *CLI) tryCMUXLogMirror(message string) {
+// The private message is captured only by the mirror, never in the public envelope.
+func (c *CLI) publishLog(t lifecycle.Target, message string) {
+	var mirror lifecycle.Observer
+	if c.logMirror != nil {
+		mirror = func(ctx context.Context, _ lifecycle.Envelope) error { return c.logMirror(ctx, message) }
+	}
+	c.events.PublishWith(context.Background(), lifecycle.Logged, t, mirror)
+}
+
+func mirrorCMUXLog(ctx context.Context, message string) error {
 	if strings.TrimSpace(os.Getenv("CMUX_WORKSPACE_ID")) == "" {
-		return
+		return nil
 	}
-	if err := runCMUXLogCommand(message); err != nil {
-		c.debugf("ws log cmux mirror failed err=%v", err)
-	}
+	return runCMUXLogCommand(ctx, message)
 }

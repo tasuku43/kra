@@ -58,7 +58,7 @@ internal until every affected path honors them.
   - Depends: EVENT-003
   - Serial: yes
 
-- [ ] EVENT-005: Local record events
+- [x] EVENT-005: Local record events
   - What: Emit log, approved insight and workspace task events after successful local
     changes. Move log mirroring behind an observer. Keep remote sync explicit.
   - Verify: denied insight, failed append and unchanged tasks emit nothing. Observer

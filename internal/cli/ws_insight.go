@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/infra/paths"
 )
 
@@ -96,6 +98,8 @@ func (c *CLI) runWSInsightAdd(args []string) int {
 		return c.writeWSInsightAddError(opts, code, fmt.Sprintf("write insight doc: %v", err))
 	}
 
+	rel, _ := filepath.Rel(root, workspacePath)
+	c.events.Publish(context.Background(), lifecycle.InsightAdded, lifecycle.NewTarget(root, opts.workspace, rel, rel))
 	if opts.format == "json" {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          true,

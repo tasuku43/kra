@@ -94,8 +94,18 @@ func (b *Bus) Subscribe(f Fact, id string, call Observer) error {
 }
 
 func (b *Bus) Publish(ctx context.Context, f Fact, t Target) {
+	b.PublishWith(ctx, f, t, nil)
+}
+
+// PublishWith gives one invocation-local observer private data via a closure.
+// It receives the same immutable fact and deadline policy as other subscribers.
+func (b *Bus) PublishWith(ctx context.Context, f Fact, t Target, private Observer) {
 	e := t.envelope(string(f))
-	for _, s := range b.observers[f] {
+	observers := b.observers[f]
+	if private != nil {
+		observers = append(observers[:len(observers):len(observers)], subscription{"private", private})
+	}
+	for _, s := range observers {
 		// Handlers must propagate the deadline to their IO. Never detach mutations.
 		bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 		err := s.call(bounded, e)

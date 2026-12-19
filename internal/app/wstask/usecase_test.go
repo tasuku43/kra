@@ -1,7 +1,9 @@
 package wstask
 
 import (
+	"context"
 	"errors"
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"strings"
 	"testing"
 )
@@ -492,5 +494,36 @@ func TestServiceStatus_AllowsDoneToTodo(t *testing.T) {
 	}
 	if !result.Task.Changed || result.Task.Status != StatusTodo {
 		t.Fatalf("changed=%v status=%s, want true/todo", result.Task.Changed, result.Task.Status)
+	}
+}
+
+func TestLocalTaskEvents(t *testing.T) {
+	p := newMemoryPort()
+	p.set("active", "W", DocumentSnapshot{Path: "workspace.md", Exists: true})
+	s := NewService(p)
+	s.Events = &lifecycle.Bus{}
+	var got []lifecycle.Envelope
+	for _, f := range []lifecycle.Fact{lifecycle.TaskCreated, lifecycle.TaskCompleted} {
+		if err := s.Events.Subscribe(f, "test", func(_ context.Context, e lifecycle.Envelope) error {
+			got = append(got, e)
+			return errors.New("offline")
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Add("root", "W", "", ""); err == nil {
+		t.Fatal("expected validation error")
+	}
+	r, err := s.Add("root", "W", "private", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := s.Done("root", "W", r.Task.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(got) != 2 || got[0].TaskID != r.Task.ID || got[1].Name != "task.completed" {
+		t.Fatal(got)
 	}
 }

@@ -26,3 +26,7 @@ Append one text log line into workspace-local `log.txt`.
   - `cmux log --level info "<message>"`
 - cmux mirror is best-effort:
   - failure in cmux mirror must not rollback or fail workspace file append
+
+## Local events
+
+Publish `log.appended` only after a successful local change. Failed or unchanged writes produce no events. Observer errors do not undo the local change or initiate Todo sync.

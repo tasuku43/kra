@@ -370,7 +370,7 @@ func (c *CLI) runWSTaskAdd(args []string) int {
 		return code
 	}
 
-	result, err := newWorkspaceTaskService().Add(root, target.workspaceID, opts.title, opts.description)
+	result, err := c.workspaceTasks().Add(root, target.workspaceID, opts.title, opts.description)
 	if err != nil {
 		return c.writeWSTaskRuntimeError(opts.format, "ws.task.add", target.workspaceID, err)
 	}
@@ -438,7 +438,7 @@ func (c *CLI) runWSTaskStatus(args []string) int {
 }
 
 func (c *CLI) executeWSTaskStatus(root string, workspaceID string, taskID string, next wstask.Status) (wsTaskStatusExecution, error) {
-	service := newWorkspaceTaskService()
+	service := c.workspaceTasks()
 	transition, err := service.Status(root, workspaceID, taskID, next)
 	if err != nil {
 		return wsTaskStatusExecution{}, err

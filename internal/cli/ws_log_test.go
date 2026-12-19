@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,7 +18,7 @@ func TestCLI_WS_Log_AppendsToWorkspaceLog_AndMirrorsCMUX(t *testing.T) {
 
 	logged := make([]string, 0, 1)
 	prevRun := runCMUXLogCommand
-	runCMUXLogCommand = func(message string) error {
+	runCMUXLogCommand = func(_ context.Context, message string) error {
 		logged = append(logged, message)
 		return nil
 	}
@@ -52,7 +53,7 @@ func TestCLI_WS_Log_ResolvesCurrentWorkspaceByCWD(t *testing.T) {
 
 	logged := make([]string, 0, 1)
 	prevRun := runCMUXLogCommand
-	runCMUXLogCommand = func(message string) error {
+	runCMUXLogCommand = func(_ context.Context, message string) error {
 		logged = append(logged, message)
 		return nil
 	}
