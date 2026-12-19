@@ -612,6 +612,9 @@ func (c *CLI) runWSAddRepo(args []string) int {
 		return exitError
 	}
 
+	if code := c.preflightBinding(root, workspaceID, "add-repo", "human"); code != exitOK {
+		return code
+	}
 	applied, err := applyAddRepoPlanAllOrNothing(ctx, plan, c.debugf)
 	if err != nil {
 		fmt.Fprintf(c.Err, "apply add-repo: %v\n", err)
@@ -902,6 +905,9 @@ func (c *CLI) runWSAddRepoJSON(workspaceID string, root string, repoPoolPath str
 			},
 		})
 		return exitError
+	}
+	if code := c.preflightBinding(root, workspaceID, "add-repo", "json"); code != exitOK {
+		return code
 	}
 	applied, err := applyAddRepoPlanAllOrNothing(ctx, plan, c.debugf)
 	if err != nil {

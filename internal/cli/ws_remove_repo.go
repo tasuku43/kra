@@ -289,6 +289,9 @@ func (c *CLI) runWSRemoveRepo(args []string) int {
 		return exitError
 	}
 
+	if code := c.preflightBinding(root, workspaceID, "remove-repo", "human"); code != exitOK {
+		return code
+	}
 	if err := applyRemoveRepoPlan(ctx, root, workspaceID, selected, c.debugf); err != nil {
 		fmt.Fprintf(c.Err, "apply remove-repo: %v\n", err)
 		return exitError
@@ -379,6 +382,9 @@ func (c *CLI) runWSRemoveRepoJSON(root string, workspaceID string, wd string, ca
 		return exitError
 	}
 
+	if code := c.preflightBinding(root, workspaceID, "remove-repo", "json"); code != exitOK {
+		return code
+	}
 	if err := applyRemoveRepoPlan(context.Background(), root, workspaceID, selected, c.debugf); err != nil {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          false,

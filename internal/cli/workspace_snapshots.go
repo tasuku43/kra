@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -47,7 +48,7 @@ func commitArchiveChange(ctx context.Context, root, id string, expected []string
 
 // Use literal pathspecs even for IDs with glob characters. Inspect both sides of
 // renames and the entire index, including files outside a nested KRA_ROOT.
-func commitSnapshot(ctx context.Context, root, message string, paths []string, allowEmpty bool, expected []string) (string, error) {
+func commitSnapshot(ctx context.Context, root, message string, paths []string, allowEmpty bool, expected []string) (sha string, err error) {
 	if len(paths) == 0 {
 		return "", nil
 	}
@@ -58,36 +59,26 @@ func commitSnapshot(ctx context.Context, root, message string, paths []string, a
 	if err != nil {
 		return "", err
 	}
-	check := func() (map[string]bool, error) {
-		staged, err := gitDiffCachedNameOnlyPaths(ctx, root)
-		if err != nil {
-			return nil, err
-		}
-		set := map[string]bool{}
-		for _, p := range staged {
-			ok := false
-			for _, a := range allowed {
-				if filepath.Base(a.exact) == workspaceMetaFilename {
-					ok = p == a.exact
-				} else {
-					rel := strings.TrimPrefix(p, a.prefix)
-					ok = rel != p && rel != "repos" && !strings.HasPrefix(rel, "repos/")
-				}
-				if ok {
-					break
-				}
-			}
-			if !ok {
-				return nil, fmt.Errorf("unexpected staged path outside allowlist: %s", p)
-			}
-			set[p] = true
-		}
-		return set, nil
+	if _, err := checkSnapshotIndex(ctx, root, allowed); err != nil {
+		return "", err
 	}
-	if _, err := check(); err != nil {
+	original, err := runRootGit(ctx, root, "write-tree")
+	if err != nil {
 		return "", err
 	}
 	var specs []string
+	committed := false
+	defer func() {
+		if committed || len(specs) == 0 {
+			return
+		}
+		// A tree preserves partially staged blobs even when the worktree differs.
+		args := append([]string{"reset", "-q", original, "--"}, specs...)
+		if _, restoreErr := runRootGit(context.WithoutCancel(ctx), root, args...); restoreErr != nil {
+			err = errors.Join(err, fmt.Errorf("restore snapshot staging: %w", restoreErr))
+		}
+	}()
+
 	for _, p := range paths {
 		spec := ":(literal)" + p
 		scope := []string{spec}
@@ -102,7 +93,7 @@ func commitSnapshot(ctx context.Context, root, message string, paths []string, a
 		}
 		specs = append(specs, scope...)
 	}
-	staged, err := check()
+	staged, err := checkSnapshotIndex(ctx, root, allowed)
 	if err != nil {
 		return "", err
 	}
@@ -132,7 +123,8 @@ func commitSnapshot(ctx context.Context, root, message string, paths []string, a
 	if _, err := runRootGit(ctx, root, append(args, specs...)...); err != nil {
 		return "", err
 	}
-	sha, err := runRootGit(ctx, root, "rev-parse", "HEAD")
+	committed = true
+	sha, err = runRootGit(ctx, root, "rev-parse", "HEAD")
 	return strings.TrimSpace(sha), err
 }
 
@@ -173,4 +165,59 @@ func addedAliases(items []addRepoAppliedItem) []string {
 		aliases = append(aliases, r.Alias)
 	}
 	return aliases
+}
+
+func checkSnapshotIndex(ctx context.Context, root string, allowed []commitPathMatcher) (map[string]bool, error) {
+	staged, err := gitDiffCachedNameOnlyPaths(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	set := map[string]bool{}
+	for _, p := range staged {
+		ok := false
+		for _, a := range allowed {
+			if filepath.Base(a.exact) == workspaceMetaFilename {
+				ok = p == a.exact
+			} else {
+				rel := strings.TrimPrefix(p, a.prefix)
+				ok = rel != p && rel != "repos" && !strings.HasPrefix(rel, "repos/")
+			}
+			if ok {
+				break
+			}
+		}
+		if !ok {
+			return nil, fmt.Errorf("unexpected staged path outside allowlist: %s", p)
+		}
+		set[p] = true
+	}
+	return set, nil
+}
+
+func (c *CLI) preflightSnapshot(ctx context.Context, root string, paths ...string) error {
+	if c.skipSnapshots {
+		return nil
+	}
+	allowed, err := allowedGitPathMatchers(ctx, root, paths)
+	if err != nil {
+		return err
+	}
+	_, err = checkSnapshotIndex(ctx, root, allowed)
+	return err
+}
+
+func (c *CLI) preflightBinding(root, id, action, format string) int {
+	if err := c.preflightSnapshot(context.Background(), root, filepath.Join("workspaces", id, workspaceMetaFilename)); err != nil {
+		return c.snapshotError(action, id, format, err)
+	}
+	return exitOK
+}
+
+func (c *CLI) snapshotError(action, id, format string, err error) int {
+	if format == "json" {
+		_ = writeCLIJSON(c.Out, cliJSONResponse{Action: action, WorkspaceID: id, Error: &cliJSONError{Code: "snapshot_preflight_failed", Message: err.Error()}})
+	} else {
+		fmt.Fprintln(c.Err, err)
+	}
+	return exitError
 }

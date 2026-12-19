@@ -221,6 +221,12 @@ func canResumeWSCloseLifecycleJournal(root string, journal wsCloseLifecycleJourn
 	if strings.TrimSpace(meta.Workspace.Status) != "archived" {
 		return false, fmt.Sprintf("archived workspace meta status=%q", strings.TrimSpace(meta.Workspace.Status))
 	}
+	if journal.Phase == wsClosePhaseWorkspaceRenamed && journal.CommitEnabled && journal.ClosePreCommitSHA != "" {
+		head, err := runRootGit(context.Background(), root, "rev-parse", "HEAD")
+		if err != nil || strings.TrimSpace(head) != journal.ClosePreCommitSHA {
+			return false, "HEAD changed since close snapshot, manual recovery required"
+		}
+	}
 	return true, ""
 }
 
@@ -280,12 +286,6 @@ func (c *CLI) resumeWSCloseLifecycleJournal(ctx context.Context, root string, jo
 			expectedFiles, err := listWorkspaceNonRepoFiles(archivePath)
 			if err != nil {
 				return fmt.Errorf("list archived workspace files for resume: %w", err)
-			}
-			if journal.ClosePreCommitSHA != "" {
-				head, err := runRootGit(ctx, root, "rev-parse", "HEAD")
-				if err != nil || strings.TrimSpace(head) != journal.ClosePreCommitSHA {
-					return fmt.Errorf("HEAD changed since close snapshot, manual recovery required")
-				}
 			}
 			postSHA, err := snapshot(ctx, target, lifecycle.CloseRecord, snapshotInput{expected: expectedFiles}, true)
 			if err != nil {

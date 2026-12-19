@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/repolock"
 	"github.com/tasuku43/kra/internal/app/wsimport"
 	"github.com/tasuku43/kra/internal/config"
@@ -291,7 +290,7 @@ func (c *CLI) prepareWSImportGitHubReviewPlan(ctx context.Context, root string, 
 func (c *CLI) applyWSImportGitHubPlan(ctx context.Context, root string, cfg config.Config, plan *wsImportGitHubPlan, createInputs []wsimport.GitHubWorkspaceInput) {
 	createdCount := 0
 	for _, in := range createInputs {
-		if _, err := c.createWorkspaceAtRoot(root, in.ID, in.Title, in.SourceURL, defaultWorkspaceTemplateName); err != nil {
+		if _, err := c.createWorkspaceAtRoot(root, in.ID, in.Title, in.SourceURL, defaultWorkspaceTemplateName, c.snapshotImports); err != nil {
 			markWSImportGitHubCreateItemAsFailed(plan, in, classifyWSImportGitHubCreateFailureReason(err), err.Error())
 			plan.Summary.Failed++
 			continue
@@ -305,7 +304,11 @@ func (c *CLI) applyWSImportGitHubPlan(ctx context.Context, root string, cfg conf
 			plan.Summary.Failed++
 			continue
 		}
-		c.events.Publish(context.Background(), lifecycle.Created, lifecycle.NewTarget(root, in.ID, "", "workspaces/"+in.ID))
+		if _, err := c.finishCreate(ctx, root, in.ID, c.snapshotImports); err != nil {
+			markWSImportGitHubCreateItemAsFailed(plan, in, "create_failed", err.Error())
+			plan.Summary.Failed++
+			continue
+		}
 		createdCount++
 	}
 	plan.Summary.ToCreate = createdCount

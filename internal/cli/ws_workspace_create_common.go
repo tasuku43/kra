@@ -1,15 +1,21 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/tasuku43/kra/internal/app/lifecycle"
 )
 
-func (c *CLI) createWorkspaceAtRoot(root string, id string, title string, sourceURL string, templateName string) (string, error) {
+func (c *CLI) createWorkspaceAtRoot(root string, id string, title string, sourceURL string, templateName string, record bool) (string, error) {
+	if err := validateWorkspaceID(id); err != nil {
+		return "", err
+	}
 	wsPath := filepath.Join(root, "workspaces", id)
 	archivedPath := filepath.Join(root, "archive", id)
 
@@ -39,6 +45,11 @@ func (c *CLI) createWorkspaceAtRoot(root string, id string, title string, source
 		return "", fmt.Errorf("template validation failed:\n%s", renderWorkspaceTemplateViolations(violations))
 	}
 
+	if record {
+		if err := c.preflightSnapshot(context.Background(), root, "workspaces/"+id); err != nil {
+			return "", err
+		}
+	}
 	createdDir := false
 	if err := os.Mkdir(wsPath, 0o755); err != nil {
 		if errors.Is(err, os.ErrExist) {
@@ -65,4 +76,14 @@ func (c *CLI) createWorkspaceAtRoot(root string, id string, title string, source
 		return "", fmt.Errorf("write %s: %w", workspaceMetaFilename, err)
 	}
 	return wsPath, nil
+}
+
+func (c *CLI) finishCreate(ctx context.Context, root, id string, record bool) (string, error) {
+	target := lifecycle.NewTarget(root, id, "", "workspaces/"+id)
+	sha, err := snapshot(ctx, target, lifecycle.CreateRecord, snapshotInput{}, record)
+	if err != nil {
+		return "", fmt.Errorf("workspace %s created locally but snapshot failed: %w", id, err)
+	}
+	c.events.Publish(ctx, lifecycle.Created, target)
+	return sha, nil
 }

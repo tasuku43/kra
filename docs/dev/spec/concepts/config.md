@@ -120,7 +120,7 @@ adapters:
     auto_commit: false
 ```
 
-Both keys default to true. Merge independently, with explicit root false overriding
+Missing keys preserve cmux discovery and per-command commit defaults. Imports only commit when explicitly enabled. Merge independently, with explicit root false overriding
 global true. Only YAML booleans are valid. Unknown adapter names and keys fail before
 mutation. Existing commit flags override configuration. See [adapters](adapters.md)
 for command scope, disabled capabilities and recovery.

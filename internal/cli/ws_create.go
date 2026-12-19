@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/mattn/go-isatty"
-	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/wscreate"
 	"github.com/tasuku43/kra/internal/config"
 	"github.com/tasuku43/kra/internal/infra/appports"
@@ -212,7 +211,7 @@ func (c *CLI) runWSCreate(args []string) int {
 		title = d
 	}
 
-	wsPath, err := c.createWorkspaceAtRoot(root, id, title, sourceURL, templateName)
+	wsPath, err := c.createWorkspaceAtRoot(root, id, title, sourceURL, templateName, !c.skipSnapshots)
 	if err != nil {
 		return writeRuntimeError(classifyWSCreateErrorCode(err), err.Error())
 	}
@@ -220,13 +219,11 @@ func (c *CLI) runWSCreate(args []string) int {
 	if err := createOrRefreshWorkspaceBaseline(ctx, root, id, now); err != nil {
 		return writeRuntimeError("internal_error", fmt.Sprintf("initialize workspace baseline: %v", err))
 	}
-	target := lifecycle.NewTarget(root, id, "", "workspaces/"+id)
-	createCommitSHA, err := snapshot(ctx, target, lifecycle.CreateRecord, snapshotInput{}, !c.skipSnapshots)
+	createCommitSHA, err := c.finishCreate(ctx, root, id, !c.skipSnapshots)
 	if err != nil {
-		return writeRuntimeError("internal_error", fmt.Sprintf("commit create change: %v", err))
+		return writeRuntimeError("internal_error", err.Error())
 	}
 
-	c.events.Publish(ctx, lifecycle.Created, target)
 	if outputFormat == "json" {
 		_ = writeCLIJSON(c.Out, cliJSONResponse{
 			OK:          true,

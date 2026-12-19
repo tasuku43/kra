@@ -19,15 +19,16 @@ const (
 )
 
 type CLI struct {
-	tools         toolAdapters
-	skipSnapshots bool
-	events        lifecycle.Bus
-	In            io.Reader
-	Out           io.Writer
-	Err           io.Writer
-	Version       string
-	Commit        string
-	Date          string
+	tools           toolAdapters
+	skipSnapshots   bool
+	snapshotImports bool
+	events          lifecycle.Bus
+	In              io.Reader
+	Out             io.Writer
+	Err             io.Writer
+	Version         string
+	Commit          string
+	Date            string
 
 	inReader *bufio.Reader
 	Debug    bool

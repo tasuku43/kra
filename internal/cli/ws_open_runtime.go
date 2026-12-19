@@ -229,6 +229,13 @@ func (c *CLI) runWSOpenRuntime(args []string) int {
 		return c.writeWSOpenResult(outputFormat, multi, nil, preFailures)
 	}
 
+	var scope []string
+	for _, t := range targets {
+		scope = append(scope, filepath.Join("workspaces", t.WorkspaceID, workspaceMetaFilename))
+	}
+	if err := c.preflightSnapshot(context.Background(), root, scope...); err != nil {
+		return c.writeWSOpenError(outputFormat, "snapshot_preflight_failed", workspaceHint, err.Error(), exitError)
+	}
 	out := c.openService().Run(context.Background(), appopen.Request{Root: root, Targets: targets, Concurrency: concurrency, Multi: multi, Command: openCommand})
 	if out.Code != "" {
 		return c.writeWSOpenError(outputFormat, out.Code, workspaceHint, out.Message, exitError)

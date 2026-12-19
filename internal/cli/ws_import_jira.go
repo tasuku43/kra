@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/mattn/go-isatty"
-	"github.com/tasuku43/kra/internal/app/lifecycle"
 	"github.com/tasuku43/kra/internal/app/wsimport"
 	"github.com/tasuku43/kra/internal/config"
 	"github.com/tasuku43/kra/internal/infra/appports"
@@ -341,12 +340,16 @@ func (c *CLI) applyWSImportJiraPlan(root string, plan *wsImportJiraPlan, createI
 	createdCount := 0
 	createdWorkspaceIDs := make([]string, 0, len(createInputs))
 	for _, in := range createInputs {
-		if _, err := c.createWorkspaceAtRoot(root, in.ID, in.Title, in.SourceURL, defaultWorkspaceTemplateName); err != nil {
+		if _, err := c.createWorkspaceAtRoot(root, in.ID, in.Title, in.SourceURL, defaultWorkspaceTemplateName, c.snapshotImports); err != nil {
 			markWSImportJiraCreateItemAsFailed(plan, in, classifyWSImportJiraCreateFailureReason(err), err.Error())
 			plan.Summary.Failed++
 			continue
 		}
-		c.events.Publish(context.Background(), lifecycle.Created, lifecycle.NewTarget(root, in.ID, "", "workspaces/"+in.ID))
+		if _, err := c.finishCreate(context.Background(), root, in.ID, c.snapshotImports); err != nil {
+			markWSImportJiraCreateItemAsFailed(plan, in, "create_failed", err.Error())
+			plan.Summary.Failed++
+			continue
+		}
 		createdCount++
 		createdWorkspaceIDs = append(createdWorkspaceIDs, in.ID)
 	}

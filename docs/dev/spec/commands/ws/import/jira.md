@@ -206,3 +206,10 @@ Stable reason codes for `skip`/`fail`:
 - `0`: no failed items (including plan-only mode).
 - non-zero: one or more failed items.
 - usage errors (invalid flag combination or missing required mode) must use command usage error code.
+
+## Workspace creation checkpoint
+
+After setup, run the [create snapshot policy](../../../concepts/adapters.md) for each
+successful target. Imports keep their no-commit default unless auto-commit is explicitly
+enabled. Allow only `workspaces/<id>/` excluding `repos/**`. Reject other staged paths.
+A failed snapshot leaves the local workspace for inspection and suppresses completion.

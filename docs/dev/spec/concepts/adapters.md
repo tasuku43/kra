@@ -39,7 +39,10 @@ adapters:
   Handler subscriptions are defined in code for v1. Arbitrary executable hooks, dynamic
   plugins and additional terminal implementations are future work.
 - Scope is workspace operations. Root bootstrap (`kra init`), template and preset
-  versioning, and explicit Jira/GitHub imports retain their own contracts.
+  versioning, and external source discovery retain their own contracts. Imported workspaces use the
+  creation checkpoint after successful setup. Preserve their historical no-commit default
+  when the key is absent. Explicit `auto_commit: true` includes imported workspaces,
+  one create snapshot per target, excluding attached repositories.
 
 ## Opening and cmux
 
@@ -74,6 +77,9 @@ operations. Preserve existing commit messages, empty-diff rules and output field
 Represent skipped commits using existing skipped semantics and never invent a SHA.
 
 The application derives the allowed paths from the validated command and target.
+Preflight the current index before launching commands, creating a workspace or changing
+bindings and guards. Recheck at the actual snapshot. On failure restore the prior staged
+tree for the attempted literal paths only, leaving working files and other paths intact.
 The writer stages only those paths and verifies **all** staged paths with
 `git diff --cached --name-only -z` before each commit. Abort on any out-of-scope
 entry, preserve unrelated staged changes and never commit workspace `repos/**`.

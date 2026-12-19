@@ -37,7 +37,8 @@ adapters:
     auto_commit: false
 ```
 
-Both switches default to true. Set only the switch you want to change. Use unquoted
+By default cmux discovery is enabled and each command keeps its snapshot policy.
+Set `auto_commit: true` explicitly to include workspace imports. Set only the switch you want to change. Use unquoted
 booleans. A root-level value overrides the global value for that field.
 
 - Disabling cmux skips discovery, log mirroring and mapping cleanup. Open one workspace

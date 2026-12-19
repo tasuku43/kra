@@ -59,5 +59,6 @@ func (c *CLI) configureAdapters(args []string) error {
 	}
 	c.bindTools(cfg.Adapters.CMUXEnabled())
 	c.skipSnapshots = !cfg.Adapters.AutoCommit()
+	c.snapshotImports = cfg.Adapters.Git.AutoCommit != nil && !c.skipSnapshots
 	return nil
 }
